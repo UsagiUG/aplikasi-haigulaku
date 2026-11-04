@@ -1,0 +1,168 @@
+@startuml
+skinparam dpi 150
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+title Class Diagram - HaiGulaku
+package "Domain" {
+  enum SumberInput {
+    BARCODE
+    OCR
+    MENU
+    MANUAL
+  }
+
+  enum JenisBatas {
+    STANDAR
+    KUSTOM
+  }
+
+  class Akun {
+    -idGoogle: String
+    -email: String
+  }
+
+  class CatatanAsupan {
+    -id: String
+    -tanggal: Date
+    -namaMakanan: String
+    -jumlahKarbohidrat: float
+    -sumberInput: SumberInput
+    -diubahPada: DateTime
+    -dihapusPada: DateTime
+    -tersinkron: boolean
+  }
+
+  class Pengaturan {
+    -jenisBatas: JenisBatas
+    -nilaiBatas: float
+    -diubahPada: DateTime
+    -tersinkron: boolean
+  }
+
+  class Menu {
+    -namaMenu: String
+    -kandunganKarbohidrat: float
+    -ukuranPorsi: float
+    -keterangan: String
+  }
+
+  class DataGiziSementara {
+    -namaProduk: String
+    -kandunganKarbohidrat: float
+    -ukuranPorsi: float
+  }
+}
+
+package "Aplikasi" {
+  class LayananProduk {
+    +ambilDataProduk(barcode: String): DataGiziSementara
+    +bacaLabelGizi(foto: File): DataGiziSementara
+  }
+
+  class LayananMenu {
+    +cariMenu(kataKunci: String): List<Menu>
+  }
+
+  class LayananAsupan {
+    +catatAsupan(namaMakanan: String, jumlahKarbohidrat: float, sumber: SumberInput)
+    +hitungKarbohidrat(kandungan: float, ukuranPorsi: float, jumlahDikonsumsi: float): float
+    +ambilHistori(): List<CatatanAsupan>
+    +hapusEntri(id: String)
+    +hitungTotalHarian(tanggal: Date): float
+    +melebihiBatas(tanggal: Date): boolean
+    +aturBatas(jenis: JenisBatas, nilai: float)
+  }
+
+  class "LayananAkun" as AppLayananAkun {
+    +login()
+    +perbaruiSesi(): boolean
+  }
+
+  class "LayananSinkronisasi" as AppLayananSinkronisasi {
+    +sinkronkan()
+    +pulihkanData()
+  }
+
+  class PenyimpananLokal {
+    +simpanEntri(entri: CatatanAsupan)
+    +ambilEntriAktif(tanggal: Date): List<CatatanAsupan>
+    +hapusEntri(id: String)
+    +ambilEntriBelumTercadangkan(): List<CatatanAsupan>
+    +cariMenu(kataKunci: String): List<Menu>
+    +ambilPengaturan(): Pengaturan
+    +simpanPengaturan(p: Pengaturan)
+  }
+}
+
+package "Server" {
+  class LayananOCR {
+    +bacaLabel(foto: File): DataGiziSementara
+  }
+
+  class "LayananAkun" as SrvLayananAkun {
+    +verifikasiLogin(bukti: String): Akun
+  }
+
+  class "LayananSinkronisasi" as SrvLayananSinkronisasi {
+    +terimaEntri(akun: Akun, entri: List<CatatanAsupan>)
+    +terimaPengaturan(akun: Akun, pengaturan: Pengaturan)
+    +ambilDataAkun(akun: Akun)
+  }
+
+  class PenyimpananServer {
+    +simpanAkun(akun: Akun)
+    +simpanEntri(akun: Akun, entri: CatatanAsupan)
+    +ambilEntri(akun: Akun): List<CatatanAsupan>
+    +simpanPengaturan(akun: Akun, p: Pengaturan)
+    +ambilPengaturan(akun: Akun): Pengaturan
+  }
+}
+
+package "Eksternal" {
+  class "Open Food Facts" as OFF <<eksternal>> {
+    +cariProduk(barcode: String)
+  }
+
+  class Google <<eksternal>> {
+    +autentikasi()
+    +verifikasi(bukti: String)
+  }
+}
+
+' Domain
+Akun "1" -- "*" CatatanAsupan : mencatat
+Akun "1" -- "1" Pengaturan : memiliki
+CatatanAsupan --> SumberInput
+Pengaturan --> JenisBatas
+
+' Aplikasi
+LayananAsupan ..> PenyimpananLokal
+LayananAsupan ..> CatatanAsupan
+LayananAsupan ..> Pengaturan
+LayananAsupan ..> AppLayananSinkronisasi
+LayananMenu ..> PenyimpananLokal
+LayananMenu ..> Menu
+LayananProduk ..> OFF
+LayananProduk ..> AppLayananAkun
+LayananProduk ..> DataGiziSementara
+LayananProduk ..> LayananOCR
+AppLayananAkun ..> Google
+AppLayananAkun ..> SrvLayananAkun
+AppLayananSinkronisasi ..> AppLayananAkun
+AppLayananSinkronisasi ..> PenyimpananLokal
+AppLayananSinkronisasi ..> SrvLayananSinkronisasi
+PenyimpananLokal ..> CatatanAsupan
+PenyimpananLokal ..> Pengaturan
+PenyimpananLokal ..> Menu
+
+' Server
+LayananOCR ..> DataGiziSementara
+SrvLayananAkun ..> Google
+SrvLayananAkun ..> PenyimpananServer
+SrvLayananSinkronisasi ..> PenyimpananServer
+PenyimpananServer ..> Akun
+PenyimpananServer ..> CatatanAsupan
+PenyimpananServer ..> Pengaturan
+@enduml

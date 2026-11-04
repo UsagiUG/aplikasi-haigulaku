@@ -1,0 +1,55 @@
+@startuml
+skinparam dpi 150
+skinparam shadowing false
+title seq Sinkronisasi (kirim ke server)
+
+participant LayananAsupan
+participant "LayananSinkronisasi\n(aplikasi)" as SinkApp
+participant PenyimpananLokal
+participant "LayananAkun\n(aplikasi)" as LayananAkun
+participant "LayananSinkronisasi\n(server)" as SinkSrv
+participant PenyimpananServer
+
+LayananAsupan ->> SinkApp: sinkronkan()
+note right of LayananAsupan
+  Dipicu setelah catat asupan, hapus entri,
+  atau atur batas. Pemanggil tidak menunggu.
+end note
+
+SinkApp -> PenyimpananLokal: ambilEntriBelumTercadangkan()
+SinkApp -> PenyimpananLokal: ambilPengaturan()
+PenyimpananLokal --> SinkApp: entri (termasuk yang dihapus)\ndan pengaturan
+
+alt tidak ada yang belum tercadangkan
+  SinkApp -> SinkApp: selesai
+else ada yang belum tercadangkan
+  alt tidak ada internet
+    SinkApp -> SinkApp: tunda, coba lagi nanti
+  else ada internet
+    SinkApp -> LayananAkun: perbaruiSesi()
+    LayananAkun --> SinkApp: sesi berlaku
+
+    opt ada entri belum tercadangkan
+      SinkApp -> SinkSrv: terimaEntri(akun, entri)
+      SinkSrv -> PenyimpananServer: simpanEntri(akun, entri)
+      note right of PenyimpananServer
+        Bila data sudah ada di server,
+        data yang lebih baru dipakai.
+      end note
+    end
+
+    opt ada perubahan batas belum tercadangkan
+      SinkApp -> SinkSrv: terimaPengaturan(akun, pengaturan)
+      SinkSrv -> PenyimpananServer: simpanPengaturan(akun, pengaturan)
+    end
+
+    alt server menerima
+      SinkSrv --> SinkApp: diterima
+      SinkApp -> PenyimpananLokal: tandaiTercadangkan(entri, pengaturan)
+    else server gagal menerima
+      SinkSrv --> SinkApp: gagal
+      SinkApp -> SinkApp: coba lagi nanti
+    end
+  end
+end
+@enduml

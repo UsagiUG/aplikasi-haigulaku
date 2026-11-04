@@ -1,0 +1,33 @@
+@startuml
+title Deployment Diagram: HaiGulaku
+
+skinparam shadowing false
+
+node "Perangkat Android" as HP {
+  [LayananProduk]
+  [LayananMenu]
+  [LayananAsupan]
+  [LayananAkun] as AkunApp
+  [LayananSinkronisasi] as SinkronApp
+  [PenyimpananLokal]
+}
+
+node "Server" as Srv {
+  [LayananOCR]
+  [LayananAkun] as AkunSvr
+  [LayananSinkronisasi] as SinkronSvr
+  [PenyimpananServer]
+}
+
+node "Layanan eksternal: Open Food Facts" as OFFNode {
+  [Open Food Facts] <<eksternal>> as OFF
+}
+
+node "Layanan eksternal: Google" as GNode {
+  [Google] <<eksternal>> as G
+}
+
+HP -- Srv : pengenalan label,\nverifikasi akun,\nsinkronisasi data
+HP -- OFFNode : data produk
+HP -- GNode : login
+@enduml

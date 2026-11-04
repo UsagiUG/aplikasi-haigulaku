@@ -1,0 +1,20 @@
+@startuml
+skinparam dpi 150
+skinparam shadowing false
+title act Sinkronkan Data
+start
+if (Ada data yang belum\ndicadangkan?) then (tidak)
+  stop
+endif
+if (Ada internet?) then (tidak)
+  :Tunda sampai online;
+  stop
+endif
+:Kirim data ke server;
+if (Server menerima?) then (ya)
+  :Tandai sudah dicadangkan;
+else (tidak)
+  :Coba lagi nanti;
+endif
+stop
+@enduml

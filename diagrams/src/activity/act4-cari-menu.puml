@@ -1,0 +1,18 @@
+@startuml
+skinparam dpi 150
+skinparam shadowing false
+title act Cari Menu
+start
+repeat
+  :Pengguna memasukkan\nkata kunci;
+  :Cari di menu;
+backward:Beri tahu menu\ntidak ditemukan;
+repeat while (Ada hasil?) is (tidak) not (ya)
+:Tampilkan daftar menu;
+:Pengguna memilih menu;
+:Tampilkan detail menu;
+:Pilih jumlah (porsi atau gram);
+:Pengguna mengkonfirmasi;
+:Hitung karbohidrat;
+stop
+@enduml

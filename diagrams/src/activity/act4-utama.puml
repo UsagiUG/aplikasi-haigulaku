@@ -1,0 +1,35 @@
+@startuml
+skinparam dpi 150
+skinparam shadowing false
+title act Utama
+start
+floating note right
+  Aksi yang punya diagram sendiri: Login,
+  Scan Barcode, Cari Menu, Histori dan Hapus,
+  Sinkronkan Data.
+end note
+:Login;
+:Tampilkan halaman utama,\nbeserta  total karbohidrat hari ini\ndan status batas;
+if (Menu yang dipilih?) then (Catat Asupan)
+  if (Metode input?) then (Scan Barcode)
+    :Scan Barcode;
+  elseif (Cari Menu) then (ya)
+    :Cari Menu;
+  else (Input Manual)
+    :Input jumlah karbohidrat;
+  endif
+  :Simpan ke riwayat;
+  :Perbarui total harian;
+  if (Melebihi batas?) then (ya)
+    :Beri peringatan;
+  endif
+  :Sinkronkan Data;
+elseif (Lihat Histori) then (ya)
+  :Histori dan Hapus;
+else (Atur Batas)
+  :Pilih batas standar atau kustom;
+  :Simpan batas;
+  :Sinkronkan Data;
+endif
+stop
+@enduml

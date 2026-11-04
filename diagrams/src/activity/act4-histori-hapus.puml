@@ -1,0 +1,14 @@
+@startuml
+skinparam dpi 150
+skinparam shadowing false
+title act Histori dan Hapus
+start
+:Tampilkan histori;
+:Pengguna memilih hapus entri;
+:Pengguna mengkonfirmasi;
+:Hapus entri;
+:Perbarui total harian dan dashboard;
+:Sinkronkan Data;
+' :Kembali ke histori;
+stop
+@enduml

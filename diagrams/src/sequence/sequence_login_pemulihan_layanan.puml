@@ -1,0 +1,45 @@
+@startuml
+title Sequence (level layanan): Login dengan Google dan Pemulihan Data
+
+skinparam shadowing false
+
+<style>
+sequenceDiagram {
+  participant {
+    Padding 30
+  }
+  message {
+    Margin 6
+  }
+}
+</style>
+
+actor "Pengguna" as U
+participant "LayananAkun\n(aplikasi)" as AkunApp
+participant "Google" as G
+participant "LayananAkun\n(server)" as AkunSvr
+participant "LayananSinkronisasi\n(aplikasi)" as SinkronApp
+participant "LayananSinkronisasi\n(server)" as SinkronSvr
+
+U -> AkunApp : Login dengan Google
+AkunApp -> G : Minta login
+G --> AkunApp : Hasil login
+
+alt login gagal / tidak ada internet
+    AkunApp --> U : Beritahu gagal\n(dapat mencoba lagi)
+else login berhasil
+    AkunApp -> AkunSvr : Verifikasi akun
+    AkunSvr --> AkunApp : Akun terverifikasi
+    AkunApp --> U : Login berhasil
+
+    [-> SinkronApp : Pulihkan data\n(otomatis setelah login)
+    SinkronApp -> SinkronSvr : Minta data akun
+
+    alt akun sudah punya data
+        SinkronSvr --> SinkronApp : Riwayat asupan dan pengaturan
+        SinkronApp -> SinkronApp : Simpan data di perangkat
+    else akun belum punya data
+        SinkronSvr --> SinkronApp : Tidak ada data
+    end
+end
+@enduml

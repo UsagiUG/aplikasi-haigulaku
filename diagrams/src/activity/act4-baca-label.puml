@@ -1,0 +1,22 @@
+@startuml
+skinparam dpi 150
+skinparam shadowing false
+title act Baca Label Gizi
+start
+repeat
+  repeat
+    :Ambil foto label gizi;
+    backward:Beri tahu tidak ada internet;
+  repeat while (Ada internet?) is (tidak) not (ya)
+  :Kirim foto untuk dikenali;
+  if (Berhasil dibaca?) then (ya)
+    :Tampilkan hasil pembacaan;
+    :Pilih jumlah porsi;
+    :Pengguna mengkonfirmasi hasil\npembacaan dan jumlah porsi;
+  else (tidak)
+    :Beri tahu pembacaan gagal;
+  endif
+repeat while (Hasil dikonfirmasi?) is (belum) not (sudah)
+:Hitung karbohidrat;
+stop
+@enduml

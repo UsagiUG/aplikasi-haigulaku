@@ -1,0 +1,43 @@
+@startuml
+title Sequence (level layanan): Catat Asupan Karbohidrat (Cari Menu)
+
+skinparam shadowing false
+
+<style>
+sequenceDiagram {
+  participant {
+    Padding 30
+  }
+  message {
+    Margin 6
+  }
+}
+</style>
+
+actor "Pengguna" as U
+participant "LayananMenu" as Menu
+participant "LayananAsupan" as Asupan
+participant "LayananSinkronisasi\n(aplikasi)" as Sinkron
+
+note over Menu : Menu tersedia di perangkat,\ntanpa internet
+
+U -> Menu : Cari menu
+Menu --> U : Daftar hasil
+U -> Menu : Pilih satu menu
+Menu --> U : Tampilkan halaman detail menu
+U -> Menu : Jumlah + konfirmasi
+
+Menu -> Asupan : Catat asupan
+Asupan -> Asupan : Hitung karbohidrat,\nsimpan entri, perbarui total
+Asupan --> U : Total harian
+
+opt total melebihi batas
+    Asupan --> U : Peringatan
+end
+
+Asupan ->> Sinkron : Sinkronkan
+note right of Sinkron
+  Pemanggil tidak menunggu.
+  Lihat sequence Sinkronisasi.
+end note
+@enduml

@@ -1,0 +1,57 @@
+@startuml
+title Sequence (level layanan): Catat Asupan Karbohidrat (Scan Barcode)
+
+skinparam shadowing false
+
+<style>
+sequenceDiagram {
+  participant {
+    Padding 30
+  }
+  message {
+    Margin 6
+  }
+}
+</style>
+
+actor "Pengguna" as U
+participant "LayananProduk" as Produk
+participant "Open Food Facts" as OFF
+participant "LayananOCR\n(server)" as OCR
+participant "LayananAsupan" as Asupan
+participant "LayananSinkronisasi\n(aplikasi)" as Sinkron
+
+U -> Produk : Scan barcode
+
+alt tidak ada internet
+    Produk --> U : Beritahu tidak ada internet\n(dapat mencoba lagi)
+else ada internet
+    Produk -> OFF : Cari produk
+
+    alt produk ditemukan
+        OFF --> Produk : Data produk
+    else tidak ada / OFF gagal
+        Produk --> U : Minta foto label gizi
+        U -> Produk : Foto label gizi
+        Produk -> OCR : Kirim foto label
+        OCR --> Produk : Hasil bacaan
+    end
+
+    Produk --> U : Tampilkan data karbohidrat
+    U -> Produk : Jumlah + konfirmasi
+
+    Produk -> Asupan : Catat asupan
+    Asupan -> Asupan : Hitung karbohidrat,\nsimpan entri, perbarui total
+    Asupan --> U : Total harian
+
+    opt total melebihi batas
+        Asupan --> U : Peringatan
+    end
+
+    Asupan ->> Sinkron : Sinkronkan
+    note right of Sinkron
+      Pemanggil tidak menunggu.
+      Lihat sequence Sinkronisasi.
+    end note
+end
+@enduml

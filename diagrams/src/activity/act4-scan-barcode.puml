@@ -1,0 +1,21 @@
+@startuml
+skinparam dpi 150
+skinparam shadowing false
+title act Scan Barcode
+start
+repeat
+  backward:Beri tahu tidak ada internet;
+  :Scan barcode;
+repeat while (Ada internet?) is (tidak) not (ya)
+:Cari produk di Open Food Facts;
+if (Produk ditemukan dan\nada data karbohidrat?) then (ya)
+  :Tampilkan info karbohidrat;
+  :Pilih jumlah porsi;
+  :Pengguna mengkonfirmasi;
+  :Hitung karbohidrat;
+else (tidak)
+  :Baca Label Gizi;
+  note right: ke diagram\nbaca label
+endif
+stop
+@enduml

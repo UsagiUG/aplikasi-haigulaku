@@ -1,0 +1,35 @@
+@startuml
+title Sequence (level layanan): Hapus Entri Histori
+
+skinparam shadowing false
+
+<style>
+sequenceDiagram {
+  participant {
+    Padding 30
+  }
+  message {
+    Margin 6
+  }
+}
+</style>
+
+actor "Pengguna" as U
+participant "LayananAsupan" as Asupan
+participant "LayananSinkronisasi\n(aplikasi)" as Sinkron
+
+U -> Asupan : Buka histori
+Asupan --> U : Daftar entri (terbaru di atas)
+U -> Asupan : Pilih entri untuk dihapus
+Asupan --> U : Minta konfirmasi hapus
+U -> Asupan : Konfirmasi hapus
+
+Asupan -> Asupan : Hapus entri,\nperbarui total harian
+Asupan --> U : Total dan status batas diperbarui
+
+Asupan ->> Sinkron : Sinkronkan
+note right of Sinkron
+  Pemanggil tidak menunggu.
+  Lihat sequence Sinkronisasi.
+end note
+@enduml

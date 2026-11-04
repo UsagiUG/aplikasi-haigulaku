@@ -1,0 +1,65 @@
+@startuml
+skinparam dpi 150
+skinparam shadowing false
+skinparam packageStyle rectangle
+left to right direction
+
+title Use Case Diagram - HaiGulaku
+
+actor "User" as User
+actor "Google" as Google
+
+rectangle "Aplikasi HaiGulaku" {
+  usecase "Login dengan Google" as UC_Login
+  usecase "Pulihkan Data" as UC_Pulihkan
+  usecase "Sinkronkan Data" as UC_Sinkron
+
+  usecase "Atur Batas Asupan Harian" as UC_Batas
+
+  usecase "Catat Asupan Karbohidrat" as UC_Catat
+  usecase "Scan Barcode Produk" as UC_Barcode
+  usecase "Scan Label Gizi (OCR)" as UC_OCR
+  usecase "Cari Menu" as UC_Menu
+  usecase "Input Karbohidrat Manual" as UC_Manual
+  usecase "Lihat Peringatan Batas" as UC_Peringatan
+
+  usecase "Lihat Dashboard Total Harian" as UC_Dashboard
+  usecase "Lihat Histori Asupan" as UC_Histori
+  usecase "Hapus Entri Histori" as UC_Hapus
+}
+
+User -- UC_Login
+UC_Login -- Google
+User -- UC_Batas
+User -- UC_Dashboard
+User -- UC_Histori
+User -- UC_Hapus
+User -- UC_Barcode
+User -- UC_Menu
+User -- UC_Manual
+
+UC_Barcode --|> UC_Catat
+UC_Menu --|> UC_Catat
+UC_Manual --|> UC_Catat
+
+UC_OCR .u.> UC_Barcode : <<extend>>\n(barcode tidak ditemukan\natau OFF gagal)
+UC_Peringatan .u.> UC_Catat : <<extend>>\n(melebihi batas)
+UC_Hapus .u.> UC_Histori : <<extend>>\n(pengguna memilih hapus)
+UC_Pulihkan .u.> UC_Login : <<extend>>\n(akun sudah punya data)
+
+note bottom of UC_Sinkron
+  Berjalan otomatis setelah pencatatan,
+  penghapusan, dan perubahan batas.
+  Tidak dipicu langsung oleh User.
+end note
+
+note right of UC_Login
+  Wajib, hanya satu kali saat
+  pertama kali memakai aplikasi.
+end note
+
+note as N_Back
+  Pengguna dapat membatalkan dan kembali
+  ke halaman utama kapan saja.
+end note
+@enduml

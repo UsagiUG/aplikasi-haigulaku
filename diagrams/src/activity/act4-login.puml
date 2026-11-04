@@ -1,0 +1,24 @@
+@startuml
+skinparam dpi 150
+skinparam shadowing false
+title act Login
+start
+if (Sudah login dan\nsesi masih berlaku?) then (ya)
+  stop
+endif
+repeat
+  :Minta pengguna login dengan Google;
+  if (Ada internet?) then (ya)
+    :Autentikasi dengan Google;
+    if (Berhasil?) then (tidak)
+      :Beri tahu login gagal;
+    endif
+  else (tidak)
+    :Beri tahu tidak ada internet;
+  endif
+repeat while (Login berhasil?) is (belum) not (berhasil)
+if (Akun sudah punya data?) then (ya)
+  :Pulihkan data;
+endif
+stop
+@enduml
