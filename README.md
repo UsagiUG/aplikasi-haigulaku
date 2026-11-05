@@ -14,7 +14,15 @@ root
         Kelompok [3]_Requirements.pdf
 ```
 ## Deskripsi Software (termasuk SRS-nya)
-Deskripsi ada di `reports/Kelompok [3]_Requirements.pdf` atau `reports/Kelompok [3]_Presentasi.pdf`. Diagram juga ada di `diagrams/`
+**HaiGulaku** adalah aplikasi berbahasa Indonesia untuk membantu pengguna mencatat dan memantau asupan gula harian. Pengguna dapat mencari makanan dan minuman lokal untuk mengetahui kandungan gulanya, atau memindai barcode dan label gizi pada kemasan produk. Asupan gula yang tercatat dijumlahkan setiap hari, sehingga pengguna dapat mengetahui apakah konsumsi gulanya masih dalam batas yang dianjurkan.
+
+**Fitur utama:**
+- Pencarian makanan dan minuman lokal beserta kandungan gulanya
+- Pemindaian barcode produk
+- Pemindaian label gizi (OCR)
+- Pencatatan asupan gula harian
+  
+Deskripsi lengkap ada di `reports/Kelompok [3]_Requirements.pdf` atau `reports/Kelompok [3]_Presentasi.pdf`. Diagram juga ada di `diagrams/`
 
 ## Prototype Software (termasuk link repository)
 Prototype software ada di `prototype/`
