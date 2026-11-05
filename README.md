@@ -26,4 +26,4 @@ Nama kelompok dan aplikasi: `HaiGulaku`
 |Galih Prabasidi|25/563010/PPA/07092|Diagram UML|
 |Wa Ode Ika Febryanti|26/583647/PPA/07323|Function Requirements dan NFR|
 |Muhammad Manarul Hidayat|26/583983/PPA/07332|Visi Produk, NFR, Treacebility|
-|Eusebia Palomino Alexandrina Takeleb Dos Santos|26/589214/PPA/07351|Visi Produk dan Function Requirements|
+|Eusebia Palomino Alexandrina Takeleb Dos Santos|26/589214/PPA/07351|Visi Produk,Function Requirements dan Dokumentasi|
