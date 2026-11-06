@@ -172,3 +172,39 @@ Pihak yang terlibat: Pengguna, LayananProduk, Open Food Facts, LayananOCR (serve
 5. LayananProduk meminta LayananAsupan mencatat asupan. LayananAsupan menghitung karbohidrat, menyimpan entri, memperbarui total, lalu menampilkan total harian kepada pengguna.
 6. Jika total melebihi batas, pengguna menerima peringatan.
 7. LayananAsupan meminta LayananSinkronisasi menyinkronkan data. Proses ini berjalan tanpa ditunggu (lihat bagian Sinkronisasi).
+
+### Catat Asupan Karbohidrat (Cari Menu)
+File: `sequence_cari_menu_layanan.png`
+
+Pihak yang terlibat: Pengguna, LayananMenu, LayananAsupan, dan LayananSinkronisasi (aplikasi).
+
+1. Pengguna mencari menu melalui LayananMenu dan menerima daftar hasil. Data menu tersedia di perangkat, sehingga pencarian dapat dilakukan tanpa internet.
+2. Pengguna memilih satu menu, lalu LayananMenu menampilkan halaman detail menu.
+3. Pengguna memasukkan jumlah dan mengonfirmasi.
+4. LayananMenu meminta LayananAsupan mencatat asupan. LayananAsupan menghitung karbohidrat, menyimpan entri, memperbarui total, lalu menampilkan total harian kepada pengguna.
+5. Jika total melebihi batas, pengguna menerima peringatan.
+6. LayananAsupan meminta LayananSinkronisasi menyinkronkan data. Proses ini berjalan tanpa ditunggu.
+
+### Hapus Entri Histori
+File: `sequence_hapus_entri_layanan.png`
+
+Pihak yang terlibat: Pengguna, LayananAsupan, dan LayananSinkronisasi (aplikasi).
+
+1. Pengguna membuka histori dan menerima daftar entri, dengan entri terbaru di bagian atas.
+2. Pengguna memilih entri yang ingin dihapus. LayananAsupan meminta konfirmasi, lalu pengguna mengonfirmasi penghapusan.
+3. LayananAsupan menghapus entri dan memperbarui total harian, lalu menampilkan total dan status batas yang sudah diperbarui.
+4. LayananAsupan meminta LayananSinkronisasi menyinkronkan data. Proses ini berjalan tanpa ditunggu.
+
+### Sinkronisasi (Kirim ke Server)
+File: `seq-sinkronisasi-layanan.png`
+
+Pihak yang terlibat: LayananAsupan, LayananSinkronisasi (aplikasi), PenyimpananLokal, LayananAkun (aplikasi), LayananSinkronisasi (server), dan PenyimpananServer.
+
+1. Sinkronisasi dipicu oleh LayananAsupan setelah pengguna mencatat asupan, menghapus entri, atau mengatur batas. Pemanggil tidak menunggu proses ini selesai.
+2. LayananSinkronisasi (aplikasi) mengambil entri yang belum tercadangkan (termasuk entri yang dihapus) dan pengaturan dari PenyimpananLokal.
+3. Jika tidak ada data yang belum tercadangkan, proses selesai.
+4. Jika ada data yang belum tercadangkan tetapi tidak ada internet, sinkronisasi ditunda dan dicoba lagi nanti.
+5. Jika ada internet, LayananSinkronisasi memperbarui sesi melalui LayananAkun (aplikasi).
+6. Jika ada entri yang belum tercadangkan, entri dikirim ke LayananSinkronisasi (server) dan disimpan di PenyimpananServer. Jika data yang sama sudah ada di server, data yang lebih baru yang dipakai.
+7. Jika ada perubahan batas yang belum tercadangkan, pengaturan dikirim ke server dan disimpan di PenyimpananServer.
+8. Jika server menerima data, entri dan pengaturan ditandai sudah tercadangkan di PenyimpananLokal. Jika server gagal menerima, sinkronisasi dicoba lagi nanti.
