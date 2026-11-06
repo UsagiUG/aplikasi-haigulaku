@@ -142,3 +142,33 @@ Berisi layanan yang berjalan di server:
 Layanan pihak luar yang digunakan aplikasi:
 - **Google**: untuk autentikasi dan verifikasi login.
 - **Open Food Facts**: untuk mencari data produk berdasarkan barcode.
+
+## Sequence Diagram
+
+Sequence diagram menggambarkan urutan komunikasi antara pengguna dan layanan-layanan aplikasi (di perangkat, di server, dan layanan eksternal) untuk setiap fitur. File gambarnya ada di folder `img/sequence/`.
+
+### Login dengan Google dan Pemulihan Data
+File: `sequence_login_pemulihan_layanan.png`
+
+Pihak yang terlibat: Pengguna, LayananAkun (aplikasi), Google, LayananAkun (server), LayananSinkronisasi (aplikasi), dan LayananSinkronisasi (server).
+
+1. Pengguna memilih login dengan Google. LayananAkun (aplikasi) meminta login ke Google dan menerima hasilnya.
+2. Jika login gagal atau tidak ada internet, pengguna diberi tahu dan dapat mencoba lagi.
+3. Jika login berhasil, LayananAkun (aplikasi) meminta verifikasi akun ke LayananAkun (server). Setelah akun terverifikasi, pengguna diberi tahu bahwa login berhasil.
+4. Setelah login, pemulihan data berjalan otomatis. LayananSinkronisasi (aplikasi) meminta data akun ke LayananSinkronisasi (server).
+5. Jika akun sudah punya data, server mengirim riwayat asupan dan pengaturan, lalu aplikasi menyimpannya di perangkat. Jika akun belum punya data, server memberi tahu bahwa tidak ada data.
+
+### Catat Asupan Karbohidrat (Scan Barcode)
+File: `sequence_catat_asupan_barcode_layanan.png`
+
+Pihak yang terlibat: Pengguna, LayananProduk, Open Food Facts, LayananOCR (server), LayananAsupan, dan LayananSinkronisasi (aplikasi).
+
+1. Pengguna memindai barcode melalui LayananProduk.
+2. Jika tidak ada internet, pengguna diberi tahu dan dapat mencoba lagi.
+3. Jika ada internet, LayananProduk mencari produk di Open Food Facts.
+   - Jika produk ditemukan, Open Food Facts mengirim data produk.
+   - Jika produk tidak ditemukan atau Open Food Facts gagal, LayananProduk meminta pengguna memotret label gizi. Foto dikirim ke LayananOCR (server), yang mengembalikan hasil bacaan.
+4. LayananProduk menampilkan data karbohidrat, lalu pengguna memasukkan jumlah dan mengonfirmasi.
+5. LayananProduk meminta LayananAsupan mencatat asupan. LayananAsupan menghitung karbohidrat, menyimpan entri, memperbarui total, lalu menampilkan total harian kepada pengguna.
+6. Jika total melebihi batas, pengguna menerima peringatan.
+7. LayananAsupan meminta LayananSinkronisasi menyinkronkan data. Proses ini berjalan tanpa ditunggu (lihat bagian Sinkronisasi).
