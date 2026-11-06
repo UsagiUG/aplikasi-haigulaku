@@ -106,3 +106,39 @@ Alur pencadangan data ke server. Alur ini berjalan otomatis, tidak dipicu langsu
 4. Jika server **menerima** data, sistem menandai data tersebut sudah dicadangkan.
 5. Jika server **tidak menerima** data, sistem akan mencoba lagi nanti.
 6. Alur selesai.
+
+## Class Diagram
+File: `img/class/class-catatan.png`
+
+Class diagram menggambarkan struktur class pada aplikasi HaiGulaku beserta hubungan antar-class. Class dikelompokkan menjadi empat bagian: Domain, Aplikasi, Server, dan Eksternal. Garis putus-putus berpanah menunjukkan bahwa sebuah class menggunakan class lain.
+
+### Domain
+Berisi class data utama aplikasi:
+- **Akun**: data akun pengguna (ID Google dan email). Satu akun **mencatat** banyak CatatanAsupan dan **memiliki** satu Pengaturan.
+- **CatatanAsupan**: satu entri asupan, berisi tanggal, nama makanan, jumlah karbohidrat, sumber input, waktu diubah/dihapus, dan status sinkronisasi.
+- **SumberInput** (enum): cara asupan dicatat, yaitu `BARCODE`, `OCR`, `MENU`, atau `MANUAL`.
+- **Pengaturan**: batas asupan harian pengguna, berisi jenis batas, nilai batas, dan status sinkronisasi.
+- **JenisBatas** (enum): `STANDAR` atau `KUSTOM`.
+- **Menu**: data menu makanan, berisi nama, kandungan karbohidrat, ukuran porsi, dan keterangan.
+- **DataGiziSementara**: data gizi hasil scan barcode atau baca label, sebelum dikonfirmasi pengguna.
+
+### Aplikasi
+Berisi layanan yang berjalan di perangkat pengguna:
+- **LayananAsupan**: layanan inti untuk mencatat asupan, menghitung karbohidrat, mengambil histori, menghapus entri, menghitung total harian, memeriksa apakah melebihi batas, dan mengatur batas.
+- **LayananMenu**: mencari menu berdasarkan kata kunci.
+- **LayananProduk**: mengambil data produk berdasarkan barcode (melalui Open Food Facts) dan membaca label gizi dari foto (melalui LayananOCR di server).
+- **LayananSinkronisasi**: menyinkronkan data ke server dan memulihkan data.
+- **LayananAkun**: menangani login dan memperbarui sesi (melalui Google dan LayananAkun di server).
+- **PenyimpananLokal**: menyimpan data di perangkat, seperti entri asupan, menu, dan pengaturan, termasuk entri yang belum dicadangkan.
+
+### Server
+Berisi layanan yang berjalan di server:
+- **LayananOCR**: membaca label gizi dari foto.
+- **LayananAkun**: memverifikasi login pengguna.
+- **LayananSinkronisasi**: menerima entri dan pengaturan dari aplikasi, serta mengirim kembali data akun saat pemulihan data.
+- **PenyimpananServer**: menyimpan akun, entri asupan, dan pengaturan di server.
+
+### Eksternal
+Layanan pihak luar yang digunakan aplikasi:
+- **Google**: untuk autentikasi dan verifikasi login.
+- **Open Food Facts**: untuk mencari data produk berdasarkan barcode.
