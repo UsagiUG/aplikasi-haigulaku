@@ -85,3 +85,24 @@ Alur ketika pengguna mencatat asupan dengan mencari menu makanan:
 3. Jika ada hasil, sistem menampilkan daftar menu dan pengguna memilih salah satu menu.
 4. Sistem menampilkan detail menu, lalu pengguna memilih jumlah (porsi atau gram) dan mengonfirmasi.
 5. Sistem menghitung jumlah karbohidrat, dan alur selesai.
+
+### Histori dan Hapus
+File: `act4-histori-hapus.png`
+
+Alur ketika pengguna menghapus entri dari riwayat asupan:
+1. Sistem menampilkan histori asupan.
+2. Pengguna memilih entri yang ingin dihapus, lalu mengonfirmasi penghapusan.
+3. Sistem menghapus entri tersebut.
+4. Sistem memperbarui total harian dan dashboard.
+5. Sistem menyinkronkan data, dan alur selesai.
+
+### Sinkronkan Data
+File: `act4-sinkronisasi.png`
+
+Alur pencadangan data ke server. Alur ini berjalan otomatis, tidak dipicu langsung oleh pengguna:
+1. Sistem memeriksa apakah ada data yang belum dicadangkan. Jika tidak ada, alur langsung selesai.
+2. Jika ada, sistem memeriksa koneksi internet. Jika tidak ada internet, sinkronisasi ditunda sampai perangkat kembali online.
+3. Jika ada internet, sistem mengirim data ke server.
+4. Jika server **menerima** data, sistem menandai data tersebut sudah dicadangkan.
+5. Jika server **tidak menerima** data, sistem akan mencoba lagi nanti.
+6. Alur selesai.
