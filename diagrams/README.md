@@ -23,3 +23,32 @@ Use case diagram menggambarkan fitur apa saja yang dapat digunakan oleh pengguna
 - **Sinkronkan Data**: berjalan otomatis setelah pencatatan, penghapusan, atau perubahan batas, tanpa dipicu langsung oleh pengguna.
 
 Pengguna dapat membatalkan proses dan kembali ke halaman utama kapan saja.
+## Activity Diagram
+
+Activity diagram menggambarkan alur langkah demi langkah dari setiap fitur aplikasi. File gambarnya ada di folder `img/activity/`.
+
+### Alur Utama
+File: `act4-utama.png`
+
+Gambaran besar alur penggunaan aplikasi HaiGulaku:
+1. Pengguna melakukan login.
+2. Sistem menampilkan halaman utama beserta total karbohidrat hari ini dan status batas.
+3. Pengguna memilih salah satu menu:
+   - **Catat Asupan**: pengguna memilih metode input, yaitu Scan Barcode, Cari Menu, atau input jumlah karbohidrat secara manual. Data kemudian disimpan ke riwayat dan total harian diperbarui. Jika total melebihi batas, sistem memberi peringatan. Setelah itu data disinkronkan.
+   - **Lihat Histori**: pengguna melihat riwayat asupan dan dapat menghapus entri.
+   - **Atur Batas**: pengguna memilih batas standar atau kustom, lalu sistem menyimpan batas dan menyinkronkan data.
+4. Alur selesai.
+
+Aksi Login, Scan Barcode, Cari Menu, Histori dan Hapus, serta Sinkronkan Data memiliki activity diagram tersendiri.
+
+### Baca Label Gizi (OCR)
+File: `act4-baca-label.png`
+
+Alur ketika pengguna memotret label gizi pada kemasan produk:
+1. Pengguna mengambil foto label gizi.
+2. Sistem memeriksa koneksi internet. Jika tidak ada internet, sistem memberi tahu pengguna dan pengguna harus mengambil foto ulang.
+3. Jika ada internet, foto dikirim untuk dikenali.
+4. Jika label **berhasil dibaca**, sistem menampilkan hasil pembacaan, pengguna memilih jumlah porsi, lalu mengonfirmasi hasil dan jumlah porsi tersebut.
+5. Jika label **gagal dibaca**, sistem memberi tahu bahwa pembacaan gagal.
+6. Selama hasil belum dikonfirmasi, pengguna kembali ke langkah pengambilan foto.
+7. Setelah hasil dikonfirmasi, sistem menghitung jumlah karbohidrat, dan alur selesai.
