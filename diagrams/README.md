@@ -13,7 +13,7 @@ Use case diagram menggambarkan fitur apa saja yang dapat digunakan oleh pengguna
 **Use case utama:**
 - **Login dengan Google**: wajib dilakukan satu kali saat pertama memakai aplikasi. Jika akun sudah punya data sebelumnya, pengguna dapat **Pulihkan Data**.
 - **Catat Asupan Karbohidrat (gula)**: inti aplikasi. Pencatatan dapat dilakukan dengan tiga cara:
-  - **Scan Barcode Produk**. Data kandungan gizi produk diambil dari database OFF. Jika barcode tidak ditemukan atau pengambilan data gagal, pengguna dapat beralih ke **Scan Label Gizi (OCR)**.
+  - **Scan Barcode Produk**. Data kandungan gizi produk diambil dari database Open Food Facts (OFF). Jika barcode tidak ditemukan atau pengambilan data gagal, pengguna dapat beralih ke **Scan Label Gizi (OCR)**.
   - **Cari Menu** makanan.
   - **Input Karbohidrat Manual**.
 - **Lihat Peringatan Batas**: muncul jika asupan melebihi batas harian.
