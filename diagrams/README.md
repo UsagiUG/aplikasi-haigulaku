@@ -52,3 +52,36 @@ Alur ketika pengguna memotret label gizi pada kemasan produk:
 5. Jika label **gagal dibaca**, sistem memberi tahu bahwa pembacaan gagal.
 6. Selama hasil belum dikonfirmasi, pengguna kembali ke langkah pengambilan foto.
 7. Setelah hasil dikonfirmasi, sistem menghitung jumlah karbohidrat, dan alur selesai.
+
+### Login
+File: `act4-login.png`
+
+Alur ketika pengguna masuk ke aplikasi:
+1. Sistem memeriksa apakah pengguna sudah login dan sesinya masih berlaku. Jika ya, pengguna langsung masuk tanpa login ulang.
+2. Jika belum, sistem meminta pengguna login dengan Google.
+3. Sistem memeriksa koneksi internet. Jika tidak ada internet, sistem memberi tahu pengguna.
+4. Jika ada internet, sistem melakukan autentikasi dengan Google. Jika gagal, sistem memberi tahu bahwa login gagal.
+5. Selama login belum berhasil, pengguna kembali diminta login dengan Google.
+6. Setelah login berhasil, jika akun sudah memiliki data sebelumnya, sistem memulihkan data tersebut.
+7. Alur selesai.
+
+### Scan Barcode
+File: `act4-scan-barcode.png`
+
+Alur ketika pengguna mencatat asupan dengan memindai barcode produk:
+1. Pengguna memindai barcode produk.
+2. Sistem memeriksa koneksi internet. Jika tidak ada internet, sistem memberi tahu pengguna dan pengguna harus memindai ulang.
+3. Jika ada internet, sistem mencari produk di database Open Food Facts.
+4. Jika produk **ditemukan dan memiliki data karbohidrat**, sistem menampilkan info karbohidrat, pengguna memilih jumlah porsi dan mengonfirmasi, lalu sistem menghitung karbohidrat.
+5. Jika produk **tidak ditemukan atau tidak memiliki data karbohidrat**, pengguna beralih ke fitur Baca Label Gizi (lihat bagian Baca Label Gizi).
+6. Alur selesai.
+
+### Cari Menu
+File: `act4-cari-menu.png`
+
+Alur ketika pengguna mencatat asupan dengan mencari menu makanan:
+1. Pengguna memasukkan kata kunci.
+2. Sistem mencari menu yang sesuai. Jika tidak ada hasil, sistem memberi tahu bahwa menu tidak ditemukan dan pengguna dapat mencari ulang.
+3. Jika ada hasil, sistem menampilkan daftar menu dan pengguna memilih salah satu menu.
+4. Sistem menampilkan detail menu, lalu pengguna memilih jumlah (porsi atau gram) dan mengonfirmasi.
+5. Sistem menghitung jumlah karbohidrat, dan alur selesai.
