@@ -208,3 +208,41 @@ Pihak yang terlibat: LayananAsupan, LayananSinkronisasi (aplikasi), PenyimpananL
 6. Jika ada entri yang belum tercadangkan, entri dikirim ke LayananSinkronisasi (server) dan disimpan di PenyimpananServer. Jika data yang sama sudah ada di server, data yang lebih baru yang dipakai.
 7. Jika ada perubahan batas yang belum tercadangkan, pengaturan dikirim ke server dan disimpan di PenyimpananServer.
 8. Jika server menerima data, entri dan pengaturan ditandai sudah tercadangkan di PenyimpananLokal. Jika server gagal menerima, sinkronisasi dicoba lagi nanti.
+
+## Component Diagram
+File: folder `img/component/`
+
+Component diagram menggambarkan komponen-komponen penyusun aplikasi HaiGulaku, ketergantungan antar-komponen, dan antarmuka (interface) yang digunakan untuk berkomunikasi dengan server dan layanan eksternal.
+
+**Aplikasi (Android)** terdiri dari:
+- **LayananProduk**: menggunakan antarmuka *Data produk* dari Open Food Facts dan antarmuka *Pengenalan label* dari LayananOCR di server. Hasilnya diteruskan ke LayananAsupan.
+- **LayananMenu**: mengambil data menu dari PenyimpananLokal, lalu meneruskan asupan ke LayananAsupan.
+- **LayananAsupan**: menyimpan data ke PenyimpananLokal dan memicu LayananSinkronisasi.
+- **LayananSinkronisasi**: mengambil data dari PenyimpananLokal, menggunakan LayananAkun untuk sesi, dan mengirim data melalui antarmuka *Sinkronisasi data* ke server.
+- **LayananAkun**: menggunakan antarmuka *Login Google* dari Google dan antarmuka *Verifikasi akun* dari LayananAkun di server.
+- **PenyimpananLokal**: penyimpanan data di perangkat.
+
+**Server** terdiri dari:
+- **LayananOCR**: menyediakan antarmuka *Pengenalan label*.
+- **LayananSinkronisasi**: menyediakan antarmuka *Sinkronisasi data*.
+- **LayananAkun**: menyediakan antarmuka *Verifikasi akun*.
+- **PenyimpananServer**: penyimpanan data di server, digunakan oleh LayananAkun dan LayananSinkronisasi.
+
+**Layanan eksternal:**
+- **Open Food Facts**: menyediakan antarmuka *Data produk*.
+- **Google**: menyediakan antarmuka *Login Google*.
+
+## Deployment Diagram
+File: folder `img/deployment/`
+
+Deployment diagram menggambarkan tempat setiap komponen dijalankan. Sistem terdiri dari empat node:
+
+1. **Perangkat Android**: menjalankan LayananProduk, LayananMenu, LayananAsupan, LayananAkun, LayananSinkronisasi, dan PenyimpananLokal.
+2. **Server**: menjalankan LayananOCR, LayananAkun, LayananSinkronisasi, dan PenyimpananServer.
+3. **Layanan eksternal Open Food Facts**: menyediakan data produk.
+4. **Layanan eksternal Google**: menyediakan layanan login.
+
+Hubungan antar-node:
+- Perangkat Android ↔ Server: untuk pengenalan label, verifikasi akun, dan sinkronisasi data.
+- Perangkat Android ↔ Open Food Facts: untuk mengambil data produk.
+- Perangkat Android ↔ Google: untuk login.
