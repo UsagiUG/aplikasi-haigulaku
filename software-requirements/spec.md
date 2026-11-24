@@ -245,3 +245,10 @@ Status: FINAL = sudah diputuskan. TERBUKA = belum diputuskan.
 - Alasan: konsistensi hingga detail terkecil (K-17).
 - Ditolak: pesan berupa kata kerja dengan tabel pemetaan ke operasi (pemeriksaan manual dan mudah tertinggal).
 - Parameter: tidak ditampilkan di pesan sequence, hanya nama operasi. Parameter tetap ditulis di class diagram. Perubahan parameter yang hanya mengubah bentuk panggilan tidak mengubah sequence. Bila perubahan itu menambah langkah baru (misalnya data harus diambil dulu dari kelas lain), sequence tetap ditambah satu pesan.
+
+## K-19 Pemulihan data menulis langsung ke penyimpanan lokal
+- Status: FINAL
+- Keputusan: LayananSinkronisasi (aplikasi) bergantung langsung ke PenyimpananLokal, baik untuk arah kirim maupun pemulihan. Pemulihan data setelah login (entri dan pengaturan batas) ditulis langsung ke PenyimpananLokal, tidak lewat LayananAsupan. Class diagram dan sequence Login mengikuti component diagram.
+- Alasan: LayananAsupan sudah memegang pencatatan, total harian, peringatan, histori, dan hapus entri; menambah pemulihan memberinya dua alasan untuk berubah. Pemulihan tidak membutuhkan perhitungan atau peringatan, pengaturan batas bukan urusan LayananAsupan, dan jalur lewat LayananAsupan membuat ketergantungan melingkar dengan K-04. Entri hasil pemulihan harus ditulis apa adanya, termasuk status terhapus (bagian 4 software requirements: entri yang sudah dihapus tidak boleh muncul kembali).
+- Ditolak: pemulihan lewat LayananAsupan.
+- Catatan: aturan "data paling baru dipakai" dijaga di LayananSinkronisasi. Operasi tulis untuk pemulihan di PenyimpananLokal belum ada di class diagram dan ditambahkan saat class diagram diperbarui.
