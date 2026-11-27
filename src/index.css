@@ -1,0 +1,5 @@
+:root { --ink: #14261f; --leaf: #1f6f54; }
+html, body { margin: 0; background: #e9efec; color: var(--ink); font-family: system-ui, 'Segoe UI', sans-serif; }
+input, button, select { font: inherit; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #e0a100; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
