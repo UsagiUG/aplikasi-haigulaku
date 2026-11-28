@@ -1,0 +1,4 @@
+# Untuk menjalankan test di laptop (tidak ikut ke image Docker)
+-r requirements.txt
+pytest
+httpx

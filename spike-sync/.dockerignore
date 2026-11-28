@@ -1,0 +1,7 @@
+__pycache__
+*.md
+.venv
+*.db
+.pytest_cache
+test_*.py
+requirements-dev.txt
