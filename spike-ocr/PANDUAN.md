@@ -113,7 +113,9 @@ tag image di Docker Hub dan untuk `versi` di `/health`. Commit yang hanya mengub
 mengubah versi, jadi server tidak perlu di-build ulang. Jangan pakai tag `latest`.
 
 **Setiap kali ada perubahan kode server:**
-1. Ambil kode terbaru (dari folder `spike-ocr`):
+Perintah di bawah boleh dijalankan dari folder mana pun **di dalam repo** (folder utama atau `spike-ocr`),
+karena lokasi `spike-ocr` dihitung otomatis lewat `$d`.
+1. Ambil kode terbaru:
 ```powershell
 git pull
 git log --oneline -3
@@ -121,9 +123,11 @@ git log --oneline -3
 2. Hitung versi dan bandingkan dengan image yang sedang jalan di Azure.
    Kalau ada perubahan kode server yang belum di-commit, versi diberi akhiran `-dirty-<tanggal-jam>` sebagai peringatan.
 ```powershell
+$d = Join-Path (git rev-parse --show-toplevel) "spike-ocr"
 $files = "main.py","ocr_parse.py","requirements.txt","Dockerfile"
-$v = git log -1 --format=%h -- $files
-if (git status --porcelain -- $files) { $v += "-dirty-" + (Get-Date -Format 'MMddHHmm') }
+$v = git -C $d log -1 --format=%h -- $files
+if (-not $v) { throw "Versi kosong: jalankan dari dalam folder repo" }
+if (git -C $d status --porcelain -- $files) { $v += "-dirty-" + (Get-Date -Format 'MMddHHmm') }
 $now = az containerapp show -n haigulaku-api -g rg-haigulaku --query "properties.template.containers[0].image" -o tsv
 $img = $now -replace ':[^:/]+$', ":$v"
 "jalan: $now"; "baru:  $img"
@@ -132,7 +136,7 @@ $img = $now -replace ':[^:/]+$', ":$v"
 3. Build & push, lalu ganti image di Azure (secret dan env var tetap tersimpan, tidak perlu diulang).
    Teks huruf besar `VERSI` diketik persis apa adanya (nama build-arg, bukan placeholder):
 ```powershell
-docker build --platform linux/amd64 --build-arg VERSI=$v -t $img .
+docker build --platform linux/amd64 --build-arg VERSI=$v -t $img $d
 docker push $img
 az containerapp update -n haigulaku-api -g rg-haigulaku --image $img -o none
 ```
