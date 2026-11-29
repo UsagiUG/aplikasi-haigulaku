@@ -2,7 +2,7 @@ Berkas ini berisi tiga bagian: `todo`, `software requirements`, dan `decisions`.
 
 - `todo`: yang perlu dikerjakan
 - `software requirements`: kebutuhan dan perilaku. 
-- `decisions`: keputusan beserta alasan dan opsi yang ditolak. Hanya ditambah, tidak ditimpa.
+- `decisions`: keputusan beserta alasan dan opsi yang ditolak. Perbaikan redaksi (salah ketik, kalimat yang membingungkan, tambahan penjelas) boleh langsung diedit asal maknanya tetap. Kalau isi keputusan berubah, tulis sebagai K baru, lalu beri K lama status DIGANTIKAN beserta nomor K penggantinya.
 
 # todo
 
@@ -23,6 +23,16 @@ Berkas ini berisi tiga bagian: `todo`, `software requirements`, dan `decisions`.
     - [ ] Sequence Login: pemicu pemulihan digambar dari luar diagram karena LayananAkun tidak bergantung pada LayananSinkronisasi; periksa terhadap class dan component
     - [ ] Sequence Sinkronisasi tidak memanggil LayananAkun (server) untuk memeriksa akses, padahal component menghubungkannya
   - [ ] Setelah perubahan, samakan deskripsi diagram dengan diagram terbaru
+- [ ] Cek berkala menjadi fitur (K-20). Urutan kerja:
+  - [x] Keputusan dan kontrak ditulis (K-20, bagian 4, 5, 7)
+  - [x] Server: 3 perbaikan review (nama makanan boleh kosong, cache kunci Google, tolak diubah_pada lebih dari 5 menit di depan jam server)
+  - [ ] Server: cek berkala beserta test (branch spike-sync)
+  - [x] Cakupan Android: periksa setelah login dan saat aplikasi dibuka, tanpa WorkManager (K-21)
+  - [ ] Diagram diperbarui sekaligus dalam satu perubahan: sequence dan activity Sinkronisasi (pemicu: login dan aplikasi dibuka, tanpa timer), sequence Login (pemulihan memakai mekanisme yang sama), class (operasi baru di K-20), component (tanpa WorkManager), catatan Sinkronkan Data di use case
+  - [ ] Aplikasi: gabungkan perubahan dari server tanpa menimpa perubahan yang belum terkirim (aturan gabung di K-20)
+- [ ] OCR dengan bingkai panduan dan saran dari server (K-22)
+  - [ ] Diagram: activity OCR dan sequence barcode-OCR menampilkan bingkai panduan dan saran saat karbohidrat tidak terbaca
+  - [ ] Server: saran perbaikan foto di hasil OCR, beserta test
 - [ ] Sisipkan gambar diagram ke laporan
 - [x] Sequence barcode, cari menu, login dan pemulihan, hapus entri, dan sinkronisasi memakai perantara sinkronisasi (K-04)
 - [x] Component dan deployment dibuat
@@ -69,16 +79,23 @@ Aplikasi Android untuk mencatat asupan karbohidrat total harian dan memberi peri
 - Kegagalan sinkronisasi tidak mengganggu pengguna dan dicoba lagi otomatis.
 - Entri yang sudah dihapus tidak boleh muncul kembali di perangkat mana pun, termasuk setelah pemulihan.
 - Bila data berbeda antar perangkat, data yang paling baru dipakai.
+- Perubahan dari perangkat lain (entri baru, penghapusan, dan perubahan batas) diterima otomatis: diperiksa setiap kali aplikasi dibuka atau kembali ke depan, saat ada internet. Pengguna tidak perlu menekan apa pun, dan tidak ada pemberitahuan.
+- Perubahan di perangkat ini yang belum terkirim tidak boleh hilang atau tertimpa oleh perubahan yang diterima, kecuali penghapusan: entri yang sudah dihapus di perangkat mana pun tetap terhapus.
 
 ### Metode input
 1. **Scan barcode:** aplikasi mencari produk di OFF. Bila produk tidak ditemukan atau OFF gagal, lanjut ke **scan label gizi (OCR)**.
 2. **Cari menu:** pengguna mencari di menu lokal (tersedia offline) dan melihat daftar hasil. Pengguna memilih satu menu dari daftar hasil, lalu sistem menampilkan **halaman detail menu**; dari halaman detail pengguna menentukan jumlah yang dikonsumsi dan mengonfirmasi. Halaman detail diperlukan karena nama saja tidak cukup membedakan makanan (misalnya makanan dari daerah berbeda dengan nama sama tetapi komposisi berbeda).
 3. **Input manual:** pengguna memasukkan jumlah karbohidrat langsung, dipilih dari menu utama.
 
+### Scan label gizi (OCR)
+- Layar kamera menampilkan bingkai panduan dan petunjuk "Isi bingkai dengan tabel Informasi Nilai Gizi". Aplikasi tidak memeriksa foto sebelum dikirim (OCR tidak berjalan di perangkat); bingkai hanya petunjuk visual. (K-22)
+- OCR dirancang untuk foto tabel yang memenuhi bingkai, lurus, dan terang. Foto di luar kondisi itu boleh gagal dibaca. (K-22)
+- Bila karbohidrat tidak terbaca, server menyertakan saran perbaikan foto berdasarkan teks yang terbaca, misalnya tabel terbaca tetapi tulisannya terlalu kecil di foto: "Dekatkan kamera sampai tabel memenuhi bingkai". (K-22)
+
 ### Jalur gagal
 - Tidak ada internet saat scan barcode atau OCR: pengguna diberi tahu dan dapat mencoba lagi tanpa kembali ke menu utama.
 - OFF tidak merespons atau barcode tidak ditemukan: lanjut ke OCR.
-- OCR gagal membaca: pengguna diberi tahu dan dapat mengulang.
+- OCR gagal membaca: pengguna diberi tahu, beserta saran dari server bila ada, dan dapat mengulang foto. (K-22)
 - Loop scan boleh berulang.
 - Input manual dipilih pengguna sendiri dari menu utama, tidak dipaksa oleh jumlah kegagalan.
 
@@ -109,7 +126,8 @@ Aplikasi Android untuk mencatat asupan karbohidrat total harian dan memberi peri
   - Hapus Entri Histori `<<extend>>` Lihat Histori Asupan (pengguna memilih menghapus).
   - Pulihkan Data `<<extend>>` Login dengan Google (akun sudah punya data).
   - Login tidak digambar sebagai `<<include>>` dari fitur lain.
-  - Sinkronkan Data berjalan otomatis, ditulis sebagai catatan.
+  - Sinkronkan Data berjalan otomatis, ditulis sebagai catatan. Catatannya mencakup dua arah: mengirim perubahan ke server, dan menerima perubahan dari perangkat lain saat aplikasi dibuka atau kembali ke depan (K-20).
+  - Pulihkan Data memakai mekanisme yang sama dengan menerima perubahan, dimulai dari awal (K-20).
 
 ## 6. Diagram yang akan dibuat dan tingkat detailnya
 Urutan: use case, activity, component, deployment, class, sequence.
@@ -128,7 +146,7 @@ Aturan penggambaran activity: langkah pilihan pengguna (memilih menu, memilih en
 ## 7. Di luar cakupan
 Kontribusi produk ke OFF, pencarian OFF sebagai metode input, OCR hibrida (lokal + server), iOS, menu diunduh dari server, ekspor/impor cadangan manual, edit entri histori, email + password dan lupa password, logout dan ganti akun, hapus akun.
 
-Pekerjaan lanjutan (future work): sinkronisasi dua arah berkelanjutan, yaitu perubahan yang terjadi di perangkat lain diterima dan diterapkan otomatis oleh perangkat ini. Saat ini sinkronisasi hanya mengirim perubahan ke server dan memulihkan data sekali setelah login. Cara perangkat mengetahui adanya perubahan (perangkat memeriksa berkala atau server memberi tahu) belum ditentukan. Dikerjakan hanya bila waktu memungkinkan.
+Pekerjaan lanjutan (future work): sinkronisasi otomatis saat aplikasi tidak dibuka (*background sync*, memakai WorkManager; Android menjalankannya paling cepat setiap 15 menit dan bisa menundanya lebih lama untuk hemat baterai); server memberi tahu perangkat secara langsung saat ada perubahan (notifikasi dorong), sehingga perubahan muncul seketika. Penerimaan perubahan saat login dan saat aplikasi dibuka sudah menjadi fitur (K-20, K-21).
 
 ## 8. Belum ditentukan (tidak menghalangi diagram)
 - Mesin OCR: server sendiri atau pihak ke-3, teks biasa atau LLM.
@@ -173,7 +191,7 @@ Status: FINAL = sudah diputuskan. TERBUKA = belum diputuskan.
 - Ditolak: satu modul gabungan akun dan sinkronisasi.
 
 ## K-06 Sinkronisasi hanya arah kirim
-- Status: FINAL
+- Status: DIGANTIKAN oleh K-20 (2026-11-28)
 - Keputusan: sequence Sinkronisasi hanya arah kirim. Pemulihan data setelah login digambar di sequence Login. Sinkronisasi dua arah berkelanjutan adalah future work (bagian 7 software requirements).
 - Alasan: tenggat laporan, dan software requirements belum menentukan mekanisme pemicunya.
 
@@ -252,3 +270,79 @@ Status: FINAL = sudah diputuskan. TERBUKA = belum diputuskan.
 - Alasan: LayananAsupan sudah memegang pencatatan, total harian, peringatan, histori, dan hapus entri; menambah pemulihan memberinya dua alasan untuk berubah. Pemulihan tidak membutuhkan perhitungan atau peringatan, pengaturan batas bukan urusan LayananAsupan, dan jalur lewat LayananAsupan membuat ketergantungan melingkar dengan K-04. Entri hasil pemulihan harus ditulis apa adanya, termasuk status terhapus (bagian 4 software requirements: entri yang sudah dihapus tidak boleh muncul kembali).
 - Ditolak: pemulihan lewat LayananAsupan.
 - Catatan: aturan "data paling baru dipakai" dijaga di LayananSinkronisasi. Operasi tulis untuk pemulihan di PenyimpananLokal belum ada di class diagram dan ditambahkan saat class diagram diperbarui.
+
+## K-20 Cek berkala: menerima perubahan dari perangkat lain
+- Status: FINAL (2026-11-28)
+- Catatan: pemicu "berkala saat ada internet" (tugas berkala Android/WorkManager) DIGANTIKAN oleh K-21. Butir lain tetap berlaku.
+- Keputusan: sinkronisasi menjadi dua arah. Selain mengirim, aplikasi menarik perubahan dari server: setelah login (dari awal, inilah Pulihkan Data), setiap kali aplikasi dibuka, dan berkala saat ada internet. Menggantikan K-06. Notifikasi dorong dari server tetap future work (bagian 7).
+- Alasan: data di dua perangkat bisa berbeda sampai instal ulang, dan entri yang dihapus di HP lain tetap tampil di HP ini (temuan review spike-sync). Mekanisme tarik cukup murah karena server dan login sudah jalan.
+- Ditolak: notifikasi dorong (butuh layanan tambahan dan waktu); memulihkan semua data setiap aplikasi dibuka (boros dan lambat bila data banyak); penanda berdasarkan jam HP (jam HP bisa salah, entri bisa terlewat).
+- Konsekuensi: balasan khusus `terhapus_di_server` tidak diperlukan, karena versi yang menang datang lewat cek berkala. Pemulihan setiap aplikasi dibuka tidak diperlukan. K-19 tetap berlaku: perubahan yang diterima ditulis langsung ke PenyimpananLokal oleh LayananSinkronisasi (aplikasi), tidak lewat LayananAsupan.
+- Catatan diagram: diagram menggambar "periksa perubahan" dan "terapkan perubahan", tanpa endpoint, penanda teknis, atau ukuran halaman (K-01). Kontrak di bawah hanya untuk kode.
+
+### Usulan operasi untuk class diagram (final saat class diagram diperbarui)
+- LayananSinkronisasi (aplikasi): `periksaPerubahan()`. Mengirim antrean dulu, lalu menarik perubahan, lalu menerapkannya.
+- LayananSinkronisasi (server): `ambilPerubahan(akun, penanda)`.
+- PenyimpananServer: `bacaPerubahanSejak(akun, penanda, batas)`.
+- PenyimpananLokal: `terapkanPerubahan(daftarPerubahan)`, `bacaPenanda()`, `simpanPenanda(penanda)`. `terapkanPerubahan` juga menggantikan operasi tulis untuk pemulihan yang disebut di catatan K-19.
+
+### Kontrak teknis (untuk kode server dan aplikasi)
+Endpoint: `GET /sync/perubahan?sejak=<penanda>&batas=<n>`, wajib login seperti endpoint sinkronisasi lain (`Authorization: Bearer <ID token Google>`, akun = `sub`, token tidak sah 401). Hanya data milik akun itu.
+
+Penanda (nomor urut dari server, bukan jam):
+- Server menyimpan satu nomor urut per akun. Setiap kali entri atau pengaturan akun itu berubah di server (baru, ditimpa, atau dihapus), nomor urut akun dinaikkan 1 dan baris itu diberi nomor tersebut. Kenaikan nomor dan penulisan baris terjadi dalam satu transaksi, dengan baris akun dikunci, supaya nomor tidak pernah tertukar urutan atau terlewat dibaca. Permintaan yang diabaikan (versi lebih lama) tidak menaikkan nomor.
+- Aplikasi memperlakukan penanda sebagai teks apa adanya: menyimpan dan mengirim balik, tidak menghitung atau membandingkannya.
+- `sejak` kosong atau `0` berarti dari awal (pemulihan setelah login).
+- `sejak` bukan bilangan bulat ≥ 0: 422. `sejak` lebih besar dari nomor urut akun saat ini (misalnya database server pernah diganti): 409 dengan `{"kode": "penanda_tidak_dikenal"}`, lalu aplikasi menghapus penandanya dan menarik ulang dari awal.
+
+Pembagian halaman:
+- Baris diurutkan menurut nomor urut naik. `batas` bawaan 200, maksimal 500 (lebih dari itu: 422).
+- Balasan:
+```json
+{
+  "entri": [
+    {"id": "uuid", "tanggal": "2026-11-28", "nama_makanan": "Nasi goreng", "karbohidrat_g": 54.5,
+     "sumber": "menu", "diubah_pada": "2026-11-28T07:00:00Z", "dihapus_pada": null},
+    {"id": "uuid-lain", "tanggal": null, "nama_makanan": null, "karbohidrat_g": null,
+     "sumber": null, "diubah_pada": "2026-11-28T08:00:00Z", "dihapus_pada": "2026-11-28T08:00:00Z"}
+  ],
+  "pengaturan": {"jenis_batas": "kustom", "nilai_batas_g": 130, "diubah_pada": "2026-11-28T07:00:00Z"},
+  "penanda": "57",
+  "masih_ada": false
+}
+```
+- Entri terhapus ikut dikirim (hanya `id`, `diubah_pada`, `dihapus_pada`; isinya sudah dibuang server, sesuai HASIL.md spike-sync).
+- `pengaturan` berisi `null` bila tidak berubah sejak penanda. Pengaturan ikut dihitung dalam `batas` halaman.
+- `penanda` adalah nomor urut baris terakhir di halaman itu, atau sama dengan `sejak` bila tidak ada perubahan.
+- `masih_ada: true` berarti aplikasi langsung meminta halaman berikutnya dengan penanda baru, sampai `false`. Aplikasi menyimpan penanda setelah setiap halaman selesai diterapkan, sehingga bila terputus di tengah, pemeriksaan berikutnya melanjutkan dari situ.
+- `GET /sync/pulihkan` boleh dihapus: pemulihan sama dengan `sejak=0` sampai `masih_ada: false`.
+
+Kapan aplikasi memeriksa:
+- Setelah login (dari awal), setiap aplikasi dibuka atau kembali ke depan, dan tugas berkala Android (WorkManager) dengan syarat ada internet. Selang tugas berkala minimal 15 menit (batas bawah Android); Android bisa menundanya lebih lama untuk hemat baterai.
+- Setiap pemeriksaan: kirim antrean yang belum terkirim dulu, baru tarik perubahan. Kegagalan tidak ditampilkan ke pengguna dan dicoba lagi pada pemeriksaan berikutnya (bagian 4).
+- Hanya satu pemeriksaan berjalan pada satu waktu; pemicu yang datang saat pemeriksaan berjalan diabaikan.
+
+Aturan gabung di aplikasi (per entri, berdasarkan `id`):
+1. Entri dari server terhapus: hapus juga di HP (tandai terhapus), apa pun keadaan lokalnya. Penghapusan final.
+2. Entri lokal sudah terhapus: tetap terhapus, entri dari server diabaikan.
+3. Entri belum ada di HP: simpan apa adanya, tandai sudah tersinkron.
+4. Entri lokal punya perubahan yang belum terkirim: pertahankan versi lokal bila `diubah_pada` lokal lebih baru; versi lokal akan dikirim dan server memutuskan. Selain itu pakai versi server.
+5. Selain itu: pakai versi server bila `diubah_pada`-nya lebih baru, dan tandai tersinkron.
+- Pengaturan: aturan 4 dan 5 yang sama.
+- Perubahan milik HP ini sendiri juga kembali lewat cek berkala; aturan di atas membuatnya tidak mengubah apa-apa.
+- Setelah perubahan diterapkan, total harian, dashboard, dan peringatan dihitung ulang dari penyimpanan lokal.
+
+Test minimal di server: halaman pertama dari 0, pembagian halaman dengan `masih_ada`, penanda tidak berubah bila tidak ada perubahan, entri terhapus ikut tanpa isi, pengaturan hanya muncul bila berubah, versi lama yang diabaikan tidak menaikkan nomor urut, akun A tidak melihat perubahan akun B, `sejak` terlalu besar 409, `sejak` dan `batas` tidak sah 422, token tidak sah 401.
+
+## K-21 Cakupan cek berkala di Android: tanpa sinkronisasi otomatis saat aplikasi tidak dibuka
+- Status: FINAL (2026-11-29)
+- Keputusan: aplikasi memeriksa perubahan hanya setelah login (dari awal) dan setiap kali aplikasi dibuka atau kembali ke depan, bila ada internet. Sinkronisasi otomatis saat aplikasi tidak dibuka (*background sync*, WorkManager) tidak dibuat untuk tenggat ini dan menjadi future work (bagian 7). Menggantikan pemicu berkala di K-20; kontrak server, penanda, pembagian halaman, dan aturan gabung K-20 tetap berlaku.
+- Alasan: aplikasi tidak punya pemberitahuan, jadi pengguna hanya melihat data saat aplikasi terbuka, dan saat itu pemeriksaan sudah berjalan. WorkManager menambah sekitar setengah hari kerja Android, dan waktu jalannya di HP tidak bisa dijamin (paling cepat setiap 15 menit, Android bisa menundanya lebih lama untuk hemat baterai).
+- Ditolak: WorkManager sekarang (Opsi A); manfaatnya kecil dibanding risiko jadwal.
+- Konsekuensi: nama "cek berkala" tetap dipakai untuk mekanisme ini. Activity Sinkronisasi tidak punya awal dari timer, component tanpa WorkManager. Worker bisa ditambahkan nanti dengan memanggil `periksaPerubahan()` yang sama, tanpa mengubah server.
+
+## K-22 OCR: bingkai panduan dan saran dari server
+- Status: FINAL (2026-11-29)
+- Keputusan: (1) layar kamera scan label gizi menampilkan bingkai panduan statis dan petunjuk agar tabel Informasi Nilai Gizi memenuhi bingkai; OCR dirancang untuk foto seperti itu. (2) Bila karbohidrat tidak terbaca, server menyertakan saran perbaikan foto (misalnya "dekatkan kamera") yang ditentukan dari posisi dan ukuran teks yang terbaca; aplikasi menampilkannya bersama pesan gagal, dan pengguna dapat mengulang foto.
+- Alasan: pada uji spike OCR, kegagalan membaca karbohidrat terjadi pada foto yang tabelnya kecil di dalam foto (angka kecil tidak terbaca oleh OCR), bukan karena parser. Aplikasi tidak dapat menilai foto sebelum dikirim karena OCR tidak berjalan di perangkat (bagian 2), jadi petunjuk diberikan di awal (bingkai) dan sesudah OCR (saran dari server).
+- Ditolak: mendeteksi tabel langsung di kamera sebelum memotret (butuh pengenalan teks di perangkat, bertentangan dengan bagian 2); hanya menulis syarat foto tanpa bantuan di aplikasi (pengguna, termasuk lansia, tidak tahu kenapa gagal).
