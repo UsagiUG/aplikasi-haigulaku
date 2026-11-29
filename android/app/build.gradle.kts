@@ -1,3 +1,7 @@
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -19,6 +23,12 @@ android {
         // Alamat server (spike-ocr di Azure). Diisi di gradle.properties: haigulaku.serverUrl=https://...
         val server = providers.gradleProperty("haigulaku.serverUrl").getOrElse("")
         buildConfigField("String", "SERVER_URL", "\"$server\"")
+        // Versi build yang tampil di dashboard: hash commit terakhir yang mengubah folder android (+ "*" bila ada perubahan
+        // yang belum di-commit) dan jam build. "dev" bila git tidak tersedia.
+        buildConfigField("String", "GIT_HASH", "\"${versiGit()}\"")
+        val jamBuild = LocalDateTime.now()
+            .format(DateTimeFormatter.ofPattern("d MMM HH.mm", Locale.forLanguageTag("id-ID")))
+        buildConfigField("String", "WAKTU_BUILD", "\"$jamBuild\"")
         // Client ID Web Google (sama dengan GOOGLE_CLIENT_ID di server). Diisi di gradle.properties.
         val clientId = providers.gradleProperty("haigulaku.googleClientIdWeb").getOrElse("")
         buildConfigField("String", "GOOGLE_CLIENT_ID_WEB", "\"$clientId\"")
@@ -77,4 +87,21 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // org.json asli untuk unit test (versi di android.jar hanya kerangka kosong).
     testImplementation("org.json:json:20240303")
+}
+
+/** Hash commit terakhir yang mengubah folder android; ditambah "*" bila ada perubahan yang belum di-commit. */
+fun versiGit(): String = try {
+    fun git(vararg arg: String): String {
+        val proses = ProcessBuilder("git", *arg).directory(rootDir).redirectErrorStream(true).start()
+        val keluaran = proses.inputStream.bufferedReader().readText().trim()
+        if (proses.waitFor() != 0) throw IllegalStateException(keluaran)
+        return keluaran
+    }
+    // Commit terakhir yang mengubah folder android (rootDir), bukan commit terakhir di branch,
+    // supaya commit dokumen atau diagram tidak mengubah versi aplikasi. Kosong bila belum pernah di-commit.
+    val hash = git("log", "-1", "--format=%h", "--", ".").ifEmpty { "baru" }
+    val kotor = git("status", "--porcelain", "--", ".").isNotEmpty()
+    hash + if (kotor) "*" else ""
+} catch (e: Exception) {
+    "dev"
 }

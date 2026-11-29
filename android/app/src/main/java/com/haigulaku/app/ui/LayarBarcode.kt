@@ -161,7 +161,10 @@ private fun PemindaiBarcode(onKode: (String) -> Unit, keOcr: () -> Unit, keManua
     DisposableEffect(lifecycleOwner) {
         val pemindai = BarcodeScanning.getClient(
             BarcodeScannerOptions.Builder()
-                .setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E)
+                // Hanya barcode panjang (13 dan 12 digit). Barcode pendek (EAN-8, UPC-E) dimatikan:
+                // potongan barcode EAN-13 yang tertutup sebagian bisa terbaca sebagai barcode pendek
+                // yang sah (contoh uji: 8888166989399 terbaca 18821026).
+                .setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_UPC_A)
                 .build()
         )
         val pelaksana = Executors.newSingleThreadExecutor()

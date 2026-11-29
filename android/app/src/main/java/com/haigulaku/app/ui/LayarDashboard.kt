@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.haigulaku.app.BuildConfig
 import com.haigulaku.app.data.JenisBatas
 import com.haigulaku.app.layanan.AturanBatas.formatGram
 import com.haigulaku.app.layanan.LayananAsupan
@@ -90,6 +91,13 @@ fun LayarDashboard(
             TombolKedua("Input karbohidrat manual", keInputManual)
             TombolKedua("Lihat histori", keHistori)
             TombolKedua("Atur batas harian", keAturBatas)
+            Spacer(Modifier.height(16.dp))
+            // Penanda build, supaya jelas versi mana yang terpasang di HP.
+            Text(
+                "Versi ${BuildConfig.VERSION_NAME} · ${BuildConfig.GIT_HASH} · ${BuildConfig.WAKTU_BUILD}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

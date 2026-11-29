@@ -25,5 +25,7 @@ Unit test ada di `app/src/test`. Jalankan dari Android Studio (klik kanan folder
 - `ui/`: layar Compose.
 
 ## Catatan
+- Scan barcode hanya menerima EAN-13 dan UPC-A. Barcode pendek (EAN-8, UPC-E) sengaja dimatikan: potongan barcode EAN-13 yang tertutup sebagian bisa terbaca sebagai barcode pendek yang sah (uji: 8888166989399 terbaca 18821026, produk lain). Produk dengan barcode pendek tetap bisa dicatat lewat scan label gizi atau input manual. Selain itu, kode baru diterima setelah terbaca sama 3 kali berturut-turut.
+- Baris versi di bawah dashboard: versi, hash commit terakhir yang mengubah folder `android` (`*` = ada perubahan belum di-commit), dan jam build.
 - Nilai batas standar (`AturanBatas.BATAS_STANDAR_G`) masih sementara, menunggu sumber resmi.
 - Sinkronisasi belum aktif (menunggu spike-sync). Entri yang dihapus hanya ditandai `dihapusPada`, tidak dibuang, supaya penghapusan bisa dikirim ke server nanti.
