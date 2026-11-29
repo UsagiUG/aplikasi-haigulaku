@@ -110,7 +110,7 @@ class PenyimpananSQLite:
     @staticmethod
     def _migrasi(conn: sqlite3.Connection) -> None:
         """Database dari versi spike sebelumnya belum punya kolom nomor. Karena ini masih spike,
-        tabel lama dibuat ulang dari nol (diizinkan brief)."""
+        tabel lama dibuat ulang dari nol (belum ada data pengguna asli)."""
         kolom = {b["name"] for b in conn.execute("PRAGMA table_info(entri)")}
         if kolom and "nomor" not in kolom:
             conn.executescript("DROP TABLE IF EXISTS entri; DROP TABLE IF EXISTS pengaturan;")

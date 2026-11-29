@@ -211,7 +211,7 @@ async function cekPerubahan() {
   const r = kirim('GET', '/sync/perubahan?sejak=' + encodeURIComponent(penanda)); if (!r) return;
   const res = await r; const data = await res.json();
   if (res.ok) penanda = data.penanda;   // disimpan apa adanya, tidak dihitung (K-20)
-  out.textContent = 'HTTP ' + res.status + '\n' + JSON.stringify(data, null, 2);
+  out.textContent = 'HTTP ' + res.status + '\\n' + JSON.stringify(data, null, 2);
 }
 async function pulihkan() { penanda = '0'; await cekPerubahan(); }
 </script>

@@ -152,16 +152,16 @@ Balasan:
 1. **`GET /sync/pulihkan` dipertahankan sementara**, memanggil logika yang sama dengan `sejak=0` sampai habis. Alasan: paling sederhana, dan test lama tetap berjalan tanpa diubah. Aplikasi Android sebaiknya langsung memakai `/sync/perubahan`, lalu `/sync/pulihkan` dihapus.
 2. **Penguncian di SQLite memakai `BEGIN IMMEDIATE`**, yang mengunci penulisan seluruh database selama transaksi, bukan hanya baris akun. Hasilnya sama untuk urutan nomor (penulisan berjalan satu per satu). Di PostgreSQL, ganti dengan `SELECT ... FROM akun WHERE sub = ? FOR UPDATE` di awal transaksi.
 3. **`sejak` dibatasi 20 digit** (lebih panjang: 422), supaya angka sangat panjang langsung ditolak.
-4. **Database spike lama dibuat ulang dari nol** saat server pertama kali dijalankan dengan kode ini (tabel lama belum punya kolom `nomor`). Diizinkan brief karena masih spike.
+4. **Database spike lama dibuat ulang dari nol** saat server pertama kali dijalankan dengan kode ini (tabel lama belum punya kolom `nomor`). Ini aman karena masih spike dan belum ada data pengguna asli.
 5. Untuk entri terhapus, server masih menyimpan `tanggal`, tetapi tidak mengirimnya (balasan hanya `id`, `diubah_pada`, `dihapus_pada`, sesuai K-20).
 
-### Perkiraan waktu sisi Android (aturan gabung di K-20)
+### Pekerjaan sisi Android (aturan gabung di K-20, pemicu di K-21)
 
-**[ISI, diskusikan dengan kelompok]**. Pekerjaan yang perlu dihitung:
+Pekerjaan yang perlu dibuat di aplikasi:
 
 - `periksaPerubahan()`: kirim antrean dulu, lalu tarik halaman sampai `masih_ada: false`, simpan penanda setelah setiap halaman
 - Penanganan 409: hapus penanda, tarik ulang dari awal
 - `terapkanPerubahan()` dengan 5 aturan gabung per entri, ditambah aturan untuk pengaturan, lalu hitung ulang total harian dan peringatan
-- Pemicu: setelah login, saat aplikasi dibuka atau kembali ke depan, dan WorkManager berkala (minimal 15 menit, syarat ada internet); hanya satu pemeriksaan berjalan pada satu waktu
+- Pemicu (K-21): setelah login (dari awal) dan setiap kali aplikasi dibuka atau kembali ke depan, bila ada internet; hanya satu pemeriksaan berjalan pada satu waktu. Sinkronisasi otomatis saat aplikasi tidak dibuka (WorkManager) tidak dibuat karena menjadi pekerjaan lanjutan
 - Test untuk aturan gabung, terutama "perubahan lokal yang belum terkirim tidak boleh tertimpa"
 
