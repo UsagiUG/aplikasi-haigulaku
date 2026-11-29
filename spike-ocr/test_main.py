@@ -93,16 +93,16 @@ import base64  # noqa: E402
 import json  # noqa: E402
 
 
-def _sampel(monkeypatch, body, kode="kode-tim"):
+def _sampel(monkeypatch, body, passcode="kode-tim"):
     monkeypatch.setattr(main, "SAMPEL_CONN", "palsu")
-    monkeypatch.setattr(main, "SAMPEL_KODE", kode)
+    monkeypatch.setattr(main, "SAMPEL_PASSCODE", passcode)
     tersimpan = {}
     monkeypatch.setattr(main, "_unggah", lambda files: tersimpan.update(files))
     return client.post("/sampel", content=json.dumps(body)), tersimpan
 
 
 def _body(**kw):
-    b = {"kode": "kode-tim", "foto_b64": base64.b64encode(JPEG).decode(), "inisial": "GP!",
+    b = {"passcode": "kode-tim", "produk": "  Roma Kelapa Cream ", "foto_b64": base64.b64encode(JPEG).decode(), "inisial": "GP!",
          "ms_hp": 1234, "laporan": "=== LAPORAN ===", "benar": {"karbohidrat_total": "4", "sajian_per_kemasan": "27,5"}}
     b.update(kw)
     return b
@@ -113,7 +113,7 @@ def test_sampel_belum_diatur():
 
 
 def test_sampel_kode_salah(monkeypatch):
-    r, simpan = _sampel(monkeypatch, _body(kode="tebak"))
+    r, simpan = _sampel(monkeypatch, _body(passcode="tebak"))
     assert r.status_code == 403 and not simpan
 
 
@@ -121,9 +121,11 @@ def test_sampel_ok(monkeypatch):
     r, simpan = _sampel(monkeypatch, _body())
     assert r.status_code == 200, r.text
     sid = r.json()["id"]
+    assert "-roma-kelapa-cream-" in sid
     assert set(simpan) == {f"{sid}/foto.jpg", f"{sid}/sampel.json"}
     meta = json.loads(simpan[f"{sid}/sampel.json"][0])
     assert meta["benar"] == {"karbohidrat_total": 4.0, "takaran_saji": None, "sajian_per_kemasan": 27.5}
+    assert meta["produk"] == "Roma Kelapa Cream"
     assert meta["inisial"] == "GP" and meta["ms_hp"] == 1234 and meta["versi_server"] == "a1b2c3d"
 
 
@@ -150,3 +152,8 @@ def test_sampel_bukan_gambar(monkeypatch):
     assert r.status_code == 415
     r, _ = _sampel(monkeypatch, _body(foto_b64="bukan base64!!"))
     assert r.status_code == 400
+
+
+def test_sampel_tanpa_nama_produk(monkeypatch):
+    r, simpan = _sampel(monkeypatch, _body(produk="   "))
+    assert r.status_code == 422 and not simpan

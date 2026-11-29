@@ -153,25 +153,25 @@ Cek cepat lainnya:
 
 ## Pengumpulan sampel lewat server (opsional, sekali setup)
 Tester tidak perlu kirim apa-apa lewat WA. Setelah hasil OCR keluar, halaman `/ocr` menampilkan kotak
-**angka yang benar** + **Kode uji** + tombol **Kirim sebagai sampel**. Server menyimpan ke Azure Blob Storage
+**nama produk** + **angka yang benar** + **Passcode** + tombol **Kirim sebagai sampel**. Server menyimpan ke Azure Blob Storage
 (container private) satu folder per sampel: `foto.jpg`, `foto-asli.heic` (kalau aslinya HEIC), `sampel.json`
 (laporan, waktu di HP, versi server, angka benar). Foto hanya disimpan kalau tombol ditekan.
 
 **Setup sekali.** Pakai satu jendela PowerShell. Sebelum menjalankan, ganti satu hal:
-- `ISI-KODE-UJI` → kode yang akan dibagikan ke tim (bebas, mis. `gizi-k3-2811`; tanpa spasi).
+- `ISI-PASSCODE` → passcode yang akan dibagikan ke tim (bebas, mis. `gizi-k3-2811`; tanpa spasi).
 
-Teks huruf besar `SAMPEL_CONN` dan `SAMPEL_KODE` **diketik persis apa adanya** (nama env var, bukan placeholder).
+Teks huruf besar `SAMPEL_CONN` dan `SAMPEL_PASSCODE` **diketik persis apa adanya** (nama env var, bukan placeholder).
 ```powershell
 az provider register --namespace Microsoft.Storage --wait
 $st = "haigulakusampel" + (Get-Random -Maximum 99999); $st
 foreach ($r in "eastasia","southeastasia","centralindia","southindia","japaneast","koreacentral") { Write-Host "coba $r"; az storage account create -n $st -g rg-haigulaku -l $r --sku Standard_LRS --allow-blob-public-access false --min-tls-version TLS1_2 -o none; if ($LASTEXITCODE -eq 0) { Write-Host "BERHASIL di $r"; break } }
 $conn = az storage account show-connection-string -n $st -g rg-haigulaku --query connectionString -o tsv
 az storage container create -n sampel --connection-string $conn -o none
-$kode = "ISI-KODE-UJI"
-az containerapp secret set -n haigulaku-api -g rg-haigulaku --secrets "sampel-conn=$conn" "sampel-kode=$kode" -o none
-az containerapp update -n haigulaku-api -g rg-haigulaku --set-env-vars "SAMPEL_CONN=secretref:sampel-conn" "SAMPEL_KODE=secretref:sampel-kode" -o none
+$passcode = "ISI-PASSCODE"
+az containerapp secret set -n haigulaku-api -g rg-haigulaku --secrets "sampel-conn=$conn" "sampel-passcode=$passcode" -o none
+az containerapp update -n haigulaku-api -g rg-haigulaku --set-env-vars "SAMPEL_CONN=secretref:sampel-conn" "SAMPEL_PASSCODE=secretref:sampel-passcode" -o none
 ```
-Cek `https://<fqdn>/health` → `"sampel_set": true` (butuh server versi yang punya fitur ini). Bagikan kode ke tim.
+Cek `https://<fqdn>/health` → `"sampel_set": true` (butuh server versi yang punya fitur ini). Bagikan passcode ke tim.
 Kalau semua region gagal, baca pesan error region `eastasia`.
 
 **Unduh semua sampel** (kapan saja, jendela PowerShell baru boleh; tidak ada yang perlu diganti).
@@ -182,14 +182,14 @@ $conn = az storage account show-connection-string -n $st -g rg-haigulaku --query
 New-Item -ItemType Directory -Force sampel-ocr\server | Out-Null
 az storage blob download-batch -s sampel -d sampel-ocr\server --connection-string $conn -o none
 ```
-Hasilnya `sampel-ocr\server\<waktu-id>\...`. Mengunduh ulang aman (file ditimpa).
+Hasilnya `sampel-ocr\server\<tanggal-jam>-<nama-produk>-<id>\...`. Mengunduh ulang aman (file ditimpa).
 
 **Hapus semua sampel** setelah uji selesai (janji di halaman uji). Tidak ada yang perlu diganti:
 ```powershell
 $st = az storage account list -g rg-haigulaku --query "[?starts_with(name,'haigulakusampel')].name | [0]" -o tsv
 az storage account delete -n $st -g rg-haigulaku --yes
-az containerapp update -n haigulaku-api -g rg-haigulaku --remove-env-vars SAMPEL_CONN SAMPEL_KODE -o none
-az containerapp secret remove -n haigulaku-api -g rg-haigulaku --secret-names sampel-conn sampel-kode -o none
+az containerapp update -n haigulaku-api -g rg-haigulaku --remove-env-vars SAMPEL_CONN SAMPEL_PASSCODE -o none
+az containerapp secret remove -n haigulaku-api -g rg-haigulaku --secret-names sampel-conn sampel-passcode -o none
 ```
 
 ## Kriteria keputusan

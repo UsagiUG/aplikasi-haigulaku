@@ -6,7 +6,7 @@ Endpoint:
   POST /auth/google  -> body {"id_token": "..."}; balas sub + email jika token sah
   GET  /ocr          -> halaman uji foto label gizi (buka dari HP)
   POST /ocr          -> body = byte gambar (JPEG/PNG/HEIC); balas teks OCR + angka gizi
-  POST /sampel       -> simpan foto + laporan + angka benar ke Blob Storage (butuh kode uji)
+  POST /sampel       -> simpan foto + laporan + angka benar ke Blob Storage (butuh passcode)
 """
 import base64
 import hmac
@@ -38,7 +38,7 @@ AZURE_VISION_KEY = os.environ.get("AZURE_VISION_KEY", "").strip()
 MAX_GAMBAR = 6 * 1024 * 1024  # 6 MB; halaman uji sudah memperkecil foto ke ~1 MB
 # Pengumpulan sampel uji (opsional). Tanpa dua env ini, /sampel menjawab 503.
 SAMPEL_CONN = os.environ.get("SAMPEL_CONN", "").strip()   # connection string storage account
-SAMPEL_KODE = os.environ.get("SAMPEL_KODE", "").strip()   # kode uji yang dibagikan ke tim
+SAMPEL_PASSCODE = os.environ.get("SAMPEL_PASSCODE", "").strip()   # passcode yang dibagikan ke tim
 SAMPEL_CONTAINER = "sampel"
 
 log = logging.getLogger("uvicorn.error")
@@ -76,7 +76,7 @@ class TokenIn(BaseModel):
 def health():
     return {"status": "ok", "versi": VERSI, "client_id_set": bool(GOOGLE_CLIENT_ID),
             "ocr_set": bool(AZURE_VISION_ENDPOINT and AZURE_VISION_KEY),
-            "sampel_set": bool(SAMPEL_CONN and SAMPEL_KODE)}
+            "sampel_set": bool(SAMPEL_CONN and SAMPEL_PASSCODE)}
 
 
 @app.post("/auth/google")
@@ -199,7 +199,10 @@ OCR_PAGE = """<!doctype html>
 <title>Uji OCR label gizi</title>
 <style>body{font-family:sans-serif;margin:16px;max-width:640px}pre{background:#eee;padding:10px;white-space:pre-wrap;word-break:break-word;font-size:13px}
 table{border-collapse:collapse}td{border:1px solid #bbb;padding:4px 8px}label.b{display:inline-block;padding:14px 18px;background:#1a73e8;color:#fff;border-radius:8px;font-size:18px}
-img{max-width:100%;margin-top:8px}</style></head><body>
+img{max-width:100%;margin-top:8px}
+.kotak{border:1px solid #bbb;border-radius:8px;padding:10px;margin:10px 0}.ket{font-size:14px;color:#555}
+label.isi{display:block;margin-top:10px;font-size:15px}
+label.isi input{display:block;box-sizing:border-box;width:100%;max-width:320px;margin-top:3px;padding:8px;font-size:16px}</style></head><body>
 <h2>Uji OCR label gizi</h2>
 <p style="color:#666;font-size:13px">versi server: __VERSI__</p>
 <p>Foto tabel <b>Informasi Nilai Gizi</b> dari dekat, lurus, dan terang. Foto hanya disimpan kalau kamu menekan <b>Kirim sebagai sampel</b> (untuk uji tim, dihapus setelah uji selesai).</p>
@@ -208,15 +211,17 @@ img{max-width:100%;margin-top:8px}</style></head><body>
 <p id="fi" style="color:#666;font-size:14px"></p>
 <table id="tb"></table>
 <p><button id="salin" hidden style="padding:10px 14px;font-size:16px">Salin laporan</button> <span id="info"></span></p>
-<div id="smp" hidden style="border:1px solid #bbb;border-radius:8px;padding:10px;margin:10px 0">
-<b>Kirim sebagai sampel</b> (opsional)<br><span style="font-size:14px;color:#555">Isi angka yang <b>benar</b> menurut label
-(per sajian), bukan menyalin hasil di atas. Foto + laporan disimpan untuk uji tim.</span>
-<p><label>Karbohidrat total (g)*<br><input id="bk" inputmode="decimal" size="8"></label>
-<label>Takaran saji (g/ml)<br><input id="bt" inputmode="decimal" size="8"></label>
-<label>Sajian per kemasan<br><input id="bs" inputmode="decimal" size="8"></label></p>
-<p><label>Inisial (opsional)<br><input id="ini" size="8" maxlength="10"></label>
-<label>Kode uji<br><input id="kode" size="14" autocomplete="off"></label></p>
-<button id="kirim" style="padding:10px 14px;font-size:16px">Kirim sebagai sampel</button> <span id="hs"></span>
+<div id="smp" hidden class="kotak">
+<b>Kirim sebagai sampel</b> (opsional)<br><span class="ket">Isi sesuai yang tertulis di label (per sajian),
+bukan menyalin hasil di atas. Foto + laporan disimpan untuk uji tim.</span>
+<label class="isi">Nama produk *<input id="bp" maxlength="60" placeholder="mis. Roma Kelapa Cream"></label>
+<label class="isi">Karbohidrat total (g) *<input id="bk" inputmode="decimal"></label>
+<label class="isi">Takaran saji (g atau ml)<input id="bt" inputmode="decimal"></label>
+<label class="isi">Sajian per kemasan<input id="bs" inputmode="decimal"></label>
+<label class="isi">Inisial pengirim (opsional)<input id="ini" maxlength="10"></label>
+<label class="isi">Passcode *<input id="kode" autocomplete="off"></label>
+<button id="kirim" style="padding:10px 14px;font-size:16px;margin-top:6px">Kirim sebagai sampel</button>
+<p id="hs"></p>
 </div>
 <details><summary>Teks mentah dari OCR</summary><pre id="raw"></pre></details>
 <img id="pv">
@@ -244,18 +249,19 @@ function isi(g) {
 let salinan = '', fotoTerakhir = null, msTerakhir = null;
 function simpanLokal(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function ambilLokal(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
-$('kode').value = ambilLokal('kode_uji'); $('ini').value = ambilLokal('inisial');
+$('kode').value = ambilLokal('passcode'); $('ini').value = ambilLokal('inisial');
 function keBase64(blob) {
   return new Promise((ok, gagal) => { const r = new FileReader();
     r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => gagal(r.error); r.readAsDataURL(blob); });
 }
 $('kirim').onclick = async () => {
   if (!fotoTerakhir) return;
+  if (!$('bp').value.trim()) { $('hs').textContent = 'Isi nama produk dulu.'; return; }
   if (!$('bk').value.trim()) { $('hs').textContent = 'Isi karbohidrat yang benar dulu.'; return; }
-  simpanLokal('kode_uji', $('kode').value.trim()); simpanLokal('inisial', $('ini').value.trim());
+  simpanLokal('passcode', $('kode').value.trim()); simpanLokal('inisial', $('ini').value.trim());
   $('kirim').disabled = true; $('hs').textContent = 'mengirim...';
   try {
-    const body = JSON.stringify({kode: $('kode').value.trim(), inisial: $('ini').value.trim(), ms_hp: msTerakhir,
+    const body = JSON.stringify({passcode: $('kode').value.trim(), produk: $('bp').value.trim(), inisial: $('ini').value.trim(), ms_hp: msTerakhir,
       laporan: salinan, foto_b64: await keBase64(fotoTerakhir),
       benar: {karbohidrat_total: $('bk').value.trim(), takaran_saji: $('bt').value.trim(), sajian_per_kemasan: $('bs').value.trim()}});
     const r = await fetch('/sampel', {method: 'POST', headers: {'Content-Type': 'application/json'}, body});
@@ -284,7 +290,7 @@ function laporan(respon) {
 $('f').onchange = async e => {
   $('salin').hidden = true; $('info').textContent = ''; $('smp').hidden = true;
   fotoTerakhir = null; msTerakhir = null; $('hs').textContent = ''; $('kirim').disabled = false;
-  $('bk').value = $('bt').value = $('bs').value = '';
+  $('bp').value = $('bk').value = $('bt').value = $('bs').value = '';
   const file = e.target.files[0]; if (!file) return;
   let respon = null;
   try {
@@ -346,7 +352,7 @@ def _unggah(nama_file: dict):
 @app.post("/sampel")
 async def sampel(request: Request):
     """Simpan satu sampel uji. Hanya kalau tester menekan "Kirim sebagai sampel" (persetujuan eksplisit)."""
-    if not (SAMPEL_CONN and SAMPEL_KODE):
+    if not (SAMPEL_CONN and SAMPEL_PASSCODE):
         raise HTTPException(503, "Penyimpanan sampel belum diatur di server")
     if int(request.headers.get("content-length") or 0) > MAX_GAMBAR * 2:
         raise HTTPException(413, "Sampel terlalu besar")
@@ -358,9 +364,14 @@ async def sampel(request: Request):
         assert isinstance(d, dict)
     except Exception:
         raise HTTPException(400, "Body harus JSON")
-    # Bandingkan kode dengan waktu konstan supaya tidak bisa ditebak lewat lama respons.
-    if not hmac.compare_digest(str(d.get("kode", "")).encode(), SAMPEL_KODE.encode()):
-        raise HTTPException(403, "Kode uji salah")
+    # Bandingkan passcode dengan waktu konstan supaya tidak bisa ditebak lewat lama respons.
+    if not hmac.compare_digest(str(d.get("passcode", "")).encode(), SAMPEL_PASSCODE.encode()):
+        raise HTTPException(403, "Passcode salah")
+    produk = re.sub(r"\s+", " ", str(d.get("produk", ""))).strip()[:60]
+    if not produk:
+        raise HTTPException(422, "Nama produk wajib diisi")
+    # Nama folder: huruf kecil, angka, tanda minus (mis. "Roma Kelapa Cream" -> "roma-kelapa-cream")
+    slug = re.sub(r"[^a-z0-9]+", "-", produk.lower()).strip("-")[:40] or "produk"
     benar = d.get("benar") or {}
     benar = {"karbohidrat_total": _angka(benar.get("karbohidrat_total"), wajib=True),
              "takaran_saji": _angka(benar.get("takaran_saji")),
@@ -388,9 +399,9 @@ async def sampel(request: Request):
     else:
         raise HTTPException(415, "Hanya gambar JPEG, PNG, atau HEIC")
     waktu = datetime.now(timezone.utc)
-    sid = waktu.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:6]
+    sid = waktu.strftime("%Y%m%d-%H%M%S") + "-" + slug + "-" + uuid.uuid4().hex[:4]
     meta = {"id": sid, "waktu_utc": waktu.isoformat(timespec="seconds"), "versi_server": VERSI,
-            "inisial": inisial, "benar": benar, "ms_hp": ms_hp,
+            "produk": produk, "inisial": inisial, "benar": benar, "ms_hp": ms_hp,
             "browser": request.headers.get("user-agent", "")[:300], "laporan": laporan}
     files["sampel.json"] = (json.dumps(meta, ensure_ascii=False, indent=1).encode(), "application/json")
     await run_in_threadpool(_unggah, {f"{sid}/{k}": v for k, v in files.items()})
