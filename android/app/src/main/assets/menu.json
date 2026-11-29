@@ -1,0 +1,23 @@
+{
+  "catatan": "DATA CONTOH. Nilai karbohidrat adalah perkiraan dan harus diperiksa terhadap sumber resmi (mis. TKPI Kemenkes) sebelum dipakai di laporan.",
+  "menu": [
+    {"id": "nasi-putih", "nama": "Nasi putih", "karbohidratG": 40, "ukuranPorsi": "1 centong (100 g)", "keterangan": "Nasi beras putih yang sudah dimasak."},
+    {"id": "nasi-merah", "nama": "Nasi merah", "karbohidratG": 33, "ukuranPorsi": "1 centong (100 g)", "keterangan": "Nasi beras merah yang sudah dimasak."},
+    {"id": "nasi-goreng", "nama": "Nasi goreng", "karbohidratG": 55, "ukuranPorsi": "1 piring (200 g)", "keterangan": "Nasi goreng kecap dengan telur, tanpa kerupuk."},
+    {"id": "nasi-uduk", "nama": "Nasi uduk", "karbohidratG": 50, "ukuranPorsi": "1 bungkus (150 g nasi)", "keterangan": "Nasi santan khas Betawi, hanya nasinya."},
+    {"id": "lontong", "nama": "Lontong", "karbohidratG": 30, "ukuranPorsi": "1 buah sedang (100 g)", "keterangan": "Nasi padat yang dimasak dalam daun pisang."},
+    {"id": "soto-ayam-lamongan", "nama": "Soto ayam", "karbohidratG": 12, "ukuranPorsi": "1 mangkuk (300 ml), tanpa nasi", "keterangan": "Soto Lamongan: kuah kuning bening, bihun, taburan koya."},
+    {"id": "soto-betawi", "nama": "Soto Betawi", "karbohidratG": 15, "ukuranPorsi": "1 mangkuk (300 ml), tanpa nasi", "keterangan": "Kuah santan dan susu, daging sapi, kentang, tomat."},
+    {"id": "gudeg-yogyakarta", "nama": "Gudeg", "karbohidratG": 25, "ukuranPorsi": "1 porsi (150 g), tanpa nasi", "keterangan": "Gudeg Yogyakarta (kering, manis): nangka muda dengan gula jawa."},
+    {"id": "gudeg-solo", "nama": "Gudeg", "karbohidratG": 20, "ukuranPorsi": "1 porsi (150 g), tanpa nasi", "keterangan": "Gudeg Solo (basah, berkuah santan, kurang manis)."},
+    {"id": "mie-ayam", "nama": "Mie ayam", "karbohidratG": 60, "ukuranPorsi": "1 mangkuk", "keterangan": "Mie kuning dengan ayam kecap dan sawi."},
+    {"id": "bakso", "nama": "Bakso", "karbohidratG": 25, "ukuranPorsi": "1 mangkuk (5 butir, dengan bihun)", "keterangan": "Bakso sapi berkuah dengan bihun, tanpa mie kuning."},
+    {"id": "gado-gado", "nama": "Gado-gado", "karbohidratG": 30, "ukuranPorsi": "1 piring, tanpa lontong", "keterangan": "Sayur rebus, tahu, tempe, telur, bumbu kacang."},
+    {"id": "tempe-goreng", "nama": "Tempe goreng", "karbohidratG": 5, "ukuranPorsi": "1 potong sedang (50 g)", "keterangan": "Tempe kedelai digoreng tanpa tepung."},
+    {"id": "tahu-goreng", "nama": "Tahu goreng", "karbohidratG": 2, "ukuranPorsi": "1 potong sedang (50 g)", "keterangan": "Tahu putih digoreng tanpa tepung."},
+    {"id": "roti-tawar", "nama": "Roti tawar", "karbohidratG": 13, "ukuranPorsi": "1 lembar (25 g)", "keterangan": "Roti tawar putih tanpa olesan."},
+    {"id": "ubi-rebus", "nama": "Ubi jalar rebus", "karbohidratG": 28, "ukuranPorsi": "1 buah sedang (100 g)", "keterangan": "Ubi jalar kuning atau ungu, direbus."},
+    {"id": "pisang-ambon", "nama": "Pisang ambon", "karbohidratG": 25, "ukuranPorsi": "1 buah sedang (100 g)", "keterangan": "Pisang segar tanpa kulit."},
+    {"id": "teh-manis", "nama": "Teh manis", "karbohidratG": 20, "ukuranPorsi": "1 gelas (250 ml)", "keterangan": "Teh dengan sekitar 2 sendok makan gula pasir."}
+  ]
+}
