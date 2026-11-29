@@ -124,7 +124,8 @@ def test_sampel_ok(monkeypatch):
     assert "-roma-kelapa-cream-" in sid
     assert set(simpan) == {f"{sid}/foto.jpg", f"{sid}/sampel.json"}
     meta = json.loads(simpan[f"{sid}/sampel.json"][0])
-    assert meta["benar"] == {"karbohidrat_total": 4.0, "takaran_saji": None, "sajian_per_kemasan": 27.5}
+    assert meta["benar"] == {"karbohidrat_total": 4.0, "takaran_saji": None, "takaran_saji_satuan": None,
+                             "sajian_per_kemasan": 27.5}
     assert meta["produk"] == "Roma Kelapa Cream"
     assert meta["inisial"] == "GP" and meta["ms_hp"] == 1234 and meta["versi_server"] == "a1b2c3d"
 
@@ -156,4 +157,15 @@ def test_sampel_bukan_gambar(monkeypatch):
 
 def test_sampel_tanpa_nama_produk(monkeypatch):
     r, simpan = _sampel(monkeypatch, _body(produk="   "))
+    assert r.status_code == 422 and not simpan
+
+
+def test_sampel_satuan_takaran(monkeypatch):
+    r, simpan = _sampel(monkeypatch, _body(benar={"karbohidrat_total": "4", "takaran_saji": "200",
+                                                  "takaran_saji_satuan": "ml"}))
+    assert r.status_code == 200, r.text
+    meta = json.loads(next(v for k, v in simpan.items() if k.endswith("sampel.json"))[0])
+    assert meta["benar"]["takaran_saji"] == 200 and meta["benar"]["takaran_saji_satuan"] == "ml"
+    r, simpan = _sampel(monkeypatch, _body(benar={"karbohidrat_total": "4", "takaran_saji": "5",
+                                                  "takaran_saji_satuan": "sdm"}))
     assert r.status_code == 422 and not simpan

@@ -202,7 +202,8 @@ table{border-collapse:collapse}td{border:1px solid #bbb;padding:4px 8px}label.b{
 img{max-width:100%;margin-top:8px}
 .kotak{border:1px solid #bbb;border-radius:8px;padding:10px;margin:10px 0}.ket{font-size:14px;color:#555}
 label.isi{display:block;margin-top:10px;font-size:15px}
-label.isi input{display:block;box-sizing:border-box;width:100%;max-width:320px;margin-top:3px;padding:8px;font-size:16px}</style></head><body>
+label.isi input{display:block;box-sizing:border-box;width:100%;max-width:320px;margin-top:3px;padding:8px;font-size:16px}
+.baris{display:flex;gap:6px;max-width:320px}.baris input{flex:1;min-width:0}.baris select{margin-top:3px;padding:8px;font-size:16px}</style></head><body>
 <h2>Uji OCR label gizi</h2>
 <p style="color:#666;font-size:13px">versi server: __VERSI__</p>
 <p>Foto tabel <b>Informasi Nilai Gizi</b> dari dekat, lurus, dan terang. Foto hanya disimpan kalau kamu menekan <b>Kirim sebagai sampel</b> (untuk uji tim, dihapus setelah uji selesai).</p>
@@ -216,7 +217,8 @@ label.isi input{display:block;box-sizing:border-box;width:100%;max-width:320px;m
 bukan menyalin hasil di atas. Foto + laporan disimpan untuk uji tim.</span>
 <label class="isi">Nama produk *<input id="bp" maxlength="60" placeholder="mis. Roma Kelapa Cream"></label>
 <label class="isi">Karbohidrat total (g) *<input id="bk" inputmode="decimal"></label>
-<label class="isi">Takaran saji (g atau ml)<input id="bt" inputmode="decimal"></label>
+<label class="isi">Takaran saji<span class="baris"><input id="bt" inputmode="decimal">
+<select id="btsat"><option value="g">g</option><option value="ml">ml</option></select></span></label>
 <label class="isi">Sajian per kemasan<input id="bs" inputmode="decimal"></label>
 <label class="isi">Inisial pengirim (opsional)<input id="ini" maxlength="10"></label>
 <label class="isi">Passcode *<input id="kode" autocomplete="off"></label>
@@ -263,7 +265,7 @@ $('kirim').onclick = async () => {
   try {
     const body = JSON.stringify({passcode: $('kode').value.trim(), produk: $('bp').value.trim(), inisial: $('ini').value.trim(), ms_hp: msTerakhir,
       laporan: salinan, foto_b64: await keBase64(fotoTerakhir),
-      benar: {karbohidrat_total: $('bk').value.trim(), takaran_saji: $('bt').value.trim(), sajian_per_kemasan: $('bs').value.trim()}});
+      benar: {karbohidrat_total: $('bk').value.trim(), takaran_saji: $('bt').value.trim(), takaran_saji_satuan: $('btsat').value, sajian_per_kemasan: $('bs').value.trim()}});
     const r = await fetch('/sampel', {method: 'POST', headers: {'Content-Type': 'application/json'}, body});
     const teks = await r.text();
     let j; try { j = JSON.parse(teks); } catch (e) { j = {detail: teks.slice(0, 300)}; }
@@ -290,7 +292,7 @@ function laporan(respon) {
 $('f').onchange = async e => {
   $('salin').hidden = true; $('info').textContent = ''; $('smp').hidden = true;
   fotoTerakhir = null; msTerakhir = null; $('hs').textContent = ''; $('kirim').disabled = false;
-  $('bp').value = $('bk').value = $('bt').value = $('bs').value = '';
+  $('bp').value = $('bk').value = $('bt').value = $('bs').value = ''; $('btsat').value = 'g';
   const file = e.target.files[0]; if (!file) return;
   let respon = null;
   try {
@@ -375,7 +377,13 @@ async def sampel(request: Request):
     benar = d.get("benar") or {}
     benar = {"karbohidrat_total": _angka(benar.get("karbohidrat_total"), wajib=True),
              "takaran_saji": _angka(benar.get("takaran_saji")),
+             "takaran_saji_satuan": None,
              "sajian_per_kemasan": _angka(benar.get("sajian_per_kemasan"))}
+    if benar["takaran_saji"] is not None:
+        sat = str((d.get("benar") or {}).get("takaran_saji_satuan") or "g")
+        if sat not in ("g", "ml"):
+            raise HTTPException(422, "Satuan takaran saji harus g atau ml")
+        benar["takaran_saji_satuan"] = sat
     inisial = re.sub(r"[^A-Za-z0-9 ]", "", str(d.get("inisial", "")))[:10]
     laporan = str(d.get("laporan", ""))[:200_000]
     ms_hp = d.get("ms_hp") if isinstance(d.get("ms_hp"), int) else None
