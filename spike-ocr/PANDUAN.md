@@ -180,9 +180,9 @@ Jalankan dari folder **di luar repo**, supaya foto sampel tidak ikut ter-commit:
 $st = az storage account list -g rg-haigulaku --query "[?starts_with(name,'haigulakusampel')].name | [0]" -o tsv
 $conn = az storage account show-connection-string -n $st -g rg-haigulaku --query connectionString -o tsv
 New-Item -ItemType Directory -Force sampel-ocr\server | Out-Null
-az storage blob download-batch -s sampel -d sampel-ocr\server --connection-string $conn -o none
+az storage blob download-batch -s sampel -d sampel-ocr\server --connection-string $conn --overwrite -o none
 ```
-Hasilnya `sampel-ocr\server\<tanggal-jam>-<nama-produk>-<id>\...`. Mengunduh ulang aman (file ditimpa).
+Hasilnya `sampel-ocr\server\<tanggal-jam>-<nama-produk>-<id>\...`. Mengunduh ulang aman: `--overwrite` menimpa sampel yang sudah ada (tanpa itu, `az` berhenti di file pertama yang sudah ada).
 
 **Hapus semua sampel** setelah uji selesai (janji di halaman uji). Tidak ada yang perlu diganti:
 ```powershell
