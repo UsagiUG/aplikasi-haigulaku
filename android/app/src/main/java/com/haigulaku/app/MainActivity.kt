@@ -78,6 +78,7 @@ class MainActivity : ComponentActivity() {
                         LayarBarcode(
                             app.layananProduk, asupan,
                             keOcr = { nav.navigate("ocr?dariBarcode=true") { popUpTo("barcode") { inclusive = true } } },
+                            keManual = { nav.navigate("manual") { popUpTo("barcode") { inclusive = true } } },
                             tersimpan = { nav.popBackStack("dashboard", inclusive = false) },
                             kembali = { nav.popBackStack() },
                         )
@@ -91,7 +92,7 @@ class MainActivity : ComponentActivity() {
                             tersimpan = { nav.popBackStack("dashboard", inclusive = false) },
                             kembali = { nav.popBackStack() },
                             pesanAwal = if (entry.arguments?.getBoolean("dariBarcode") == true)
-                                "Produk tidak ditemukan. Foto tabel gizinya." else null,
+                                "Foto tabel gizi pada kemasan produk tadi." else null,
                         )
                     }
                     composable("manual") { LayarInputManual(asupan) { nav.popBackStack() } }

@@ -113,6 +113,7 @@ fun LayarOcr(
                             scope.launch { asupan.catatAsupan(nama, total, SumberInput.OCR); tersimpan() }
                         },
                         fotoUlang = { tahap = TahapOcr.Kamera },
+                        kembaliKeBeranda = tersimpan,
                     )
                     is HasilOcr.TidakTerbaca -> PesanGagal(
                         "Karbohidrat tidak terbaca.",
@@ -270,6 +271,10 @@ fun KonfirmasiGizi(
     simpan: (String?, Double) -> Unit,
     fotoUlang: () -> Unit,
     teksUlang: String = "Salah, foto ulang",
+    /** Keterangan tambahan di kartu, mis. nomor barcode supaya pengguna bisa mencocokkan. */
+    catatan: String? = null,
+    /** Dipanggil saat produk 0 g karbohidrat dan pengguna memilih kembali. */
+    kembaliKeBeranda: () -> Unit = {},
 ) {
     var nama by remember { mutableStateOf(gizi.namaProduk ?: "") }
     var setengah by remember { mutableStateOf(2) }
@@ -293,7 +298,19 @@ fun KonfirmasiGizi(
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 gizi.sajianPerKemasan?.let { Text("Sajian per kemasan: ${formatGram(it)}", style = MaterialTheme.typography.bodyLarge) }
+                catatan?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             }
+        }
+        if (gizi.karbohidratG <= 0.0) {
+            // Mis. air mineral: tidak ada yang perlu dicatat. Total harian tidak berubah.
+            Text(
+                "Produk ini tidak mengandung karbohidrat, jadi tidak perlu dicatat.",
+                style = MaterialTheme.typography.titleMedium,
+                color = Hijau,
+            )
+            TombolUtama("Kembali ke beranda", kembaliKeBeranda)
+            TombolKedua(teksUlang, fotoUlang)
+            return@Column
         }
         OutlinedTextField(
             value = nama,
@@ -313,7 +330,7 @@ fun KonfirmasiGizi(
             }
         }
         Text("Total: ${formatGram(total)} g karbohidrat", style = MaterialTheme.typography.titleLarge)
-        TombolUtama("Benar, simpan", enabled = !menyimpan && total > 0, onClick = {
+        TombolUtama("Benar, simpan", enabled = !menyimpan, onClick = {
             menyimpan = true
             simpan(nama, total)
         })

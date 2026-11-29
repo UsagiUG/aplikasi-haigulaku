@@ -53,6 +53,7 @@ import com.haigulaku.app.data.SumberInput
 import com.haigulaku.app.layanan.HasilBarcode
 import com.haigulaku.app.layanan.LayananAsupan
 import com.haigulaku.app.layanan.LayananProduk
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
 
@@ -68,6 +69,7 @@ fun LayarBarcode(
     produk: LayananProduk,
     asupan: LayananAsupan,
     keOcr: () -> Unit,
+    keManual: () -> Unit,
     tersimpan: () -> Unit,
     kembali: () -> Unit,
 ) {
@@ -82,7 +84,7 @@ fun LayarBarcode(
     Scaffold(topBar = { BilahAtas("Scan barcode", kembali = kembali) }) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (val t = tahap) {
-                TahapBarcode.Memindai -> PemindaiBarcode(onKode = ::cari)
+                TahapBarcode.Memindai -> PemindaiBarcode(onKode = ::cari, keOcr = keOcr, keManual = keManual)
                 is TahapBarcode.Mencari -> Column(
                     Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.Center,
@@ -100,9 +102,27 @@ fun LayarBarcode(
                         },
                         fotoUlang = { tahap = TahapBarcode.Memindai },
                         teksUlang = "Salah, scan ulang",
+                        catatan = "Barcode: ${t.kode}",
+                        kembaliKeBeranda = tersimpan,
                     )
-                    // Produk tidak ditemukan atau OFF gagal: lanjut ke OCR (bagian 4 spec).
-                    HasilBarcode.TidakDitemukan -> LaunchedEffect(t.kode) { keOcr() }
+                    // Produk tidak ditemukan atau database gagal: lanjut ke OCR (bagian 4 spec).
+                    // Pengguna diberi tahu dulu, dan scan label gizi menjadi pilihan utama.
+                    HasilBarcode.TidakDitemukan -> PilihanLanjut(
+                        "Data produk belum tersedia",
+                        "Barcode ${t.kode} terbaca, tetapi data gizi produk ini belum ada di database produk. " +
+                            "Kamu bisa memotret tabel Informasi Nilai Gizi di kemasannya.",
+                        keOcr = keOcr,
+                        scanUlang = { tahap = TahapBarcode.Memindai },
+                        keManual = keManual,
+                    )
+                    HasilBarcode.DatabaseTidakMerespons -> PilihanLanjut(
+                        "Database produk tidak merespons",
+                        "Barcode ${t.kode} terbaca, tetapi database produk sedang tidak bisa dihubungi. " +
+                            "Kamu bisa memotret tabel Informasi Nilai Gizi di kemasannya.",
+                        keOcr = keOcr,
+                        scanUlang = { tahap = TahapBarcode.Memindai },
+                        keManual = keManual,
+                    )
                     HasilBarcode.GagalJaringan -> Column(
                         Modifier.fillMaxSize().padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -120,7 +140,7 @@ fun LayarBarcode(
 
 @OptIn(ExperimentalGetImage::class)
 @Composable
-private fun PemindaiBarcode(onKode: (String) -> Unit) {
+private fun PemindaiBarcode(onKode: (String) -> Unit, keOcr: () -> Unit, keManual: () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val onKodeTerbaru by rememberUpdatedState(onKode)
@@ -146,6 +166,9 @@ private fun PemindaiBarcode(onKode: (String) -> Unit) {
         )
         val pelaksana = Executors.newSingleThreadExecutor()
         var selesai = false
+        // Barcode yang tertutup sebagian bisa salah baca. Kode baru diterima setelah
+        // terbaca sama beberapa kali berturut-turut.
+        val penyaring = PenyaringBarcode()
         val analisis = ImageAnalysis.Builder()
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .build()
@@ -154,7 +177,7 @@ private fun PemindaiBarcode(onKode: (String) -> Unit) {
             if (media == null || selesai) { proxy.close(); return@setAnalyzer }
             pemindai.process(InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees))
                 .addOnSuccessListener { daftar ->
-                    val kode = daftar.firstNotNullOfOrNull { it.rawValue }
+                    val kode = penyaring.terima(daftar.firstNotNullOfOrNull { it.rawValue })
                     if (kode != null && !selesai) {
                         selesai = true
                         ContextCompat.getMainExecutor(context).execute { onKodeTerbaru(kode) }
@@ -176,8 +199,26 @@ private fun PemindaiBarcode(onKode: (String) -> Unit) {
         }
     }
 
+    // Bila barcode belum terbaca setelah beberapa detik, beri petunjuk dan pilihan lain.
+    var lama by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(10_000); lama = true }
+
     Box(Modifier.fillMaxSize()) {
         AndroidView({ previewView }, Modifier.fillMaxSize())
+        if (lama) {
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0xCC000000)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    "Barcode belum terbaca. Pastikan barcode utuh, tidak terlipat, dan cukup terang.",
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                TombolUtama("Scan label gizi saja", keOcr)
+                TombolKedua("Input manual", keManual)
+            }
+        }
         Canvas(Modifier.fillMaxSize()) {
             val lebar = size.width * 0.8f
             val tinggi = lebar * 0.45f
@@ -195,5 +236,38 @@ private fun PemindaiBarcode(onKode: (String) -> Unit) {
             textAlign = TextAlign.Center,
             modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().background(Color(0x99000000)).padding(12.dp),
         )
+    }
+}
+
+@Composable
+private fun PilihanLanjut(
+    judul: String,
+    isi: String,
+    keOcr: () -> Unit,
+    scanUlang: () -> Unit,
+    keManual: () -> Unit,
+) {
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(judul, style = MaterialTheme.typography.headlineSmall)
+        Text(isi, style = MaterialTheme.typography.bodyLarge)
+        TombolUtama("Scan label gizi", keOcr)
+        TombolKedua("Scan barcode lain", scanUlang)
+        TombolKedua("Input manual", keManual)
+    }
+}
+
+/**
+ * Menerima kode barcode hanya bila terbaca sama [kaliBerturut] kali berturut-turut.
+ * Mencegah salah baca saat barcode baru terlihat sebagian.
+ */
+class PenyaringBarcode(private val kaliBerturut: Int = 3) {
+    private var terakhir: String? = null
+    private var jumlah = 0
+
+    /** Masukkan hasil satu frame (null bila tidak ada barcode). Mengembalikan kode bila sudah pasti. */
+    fun terima(kode: String?): String? {
+        if (kode == null) return null // frame tanpa barcode tidak memutus hitungan
+        if (kode == terakhir) jumlah++ else { terakhir = kode; jumlah = 1 }
+        return if (jumlah >= kaliBerturut) kode else null
     }
 }

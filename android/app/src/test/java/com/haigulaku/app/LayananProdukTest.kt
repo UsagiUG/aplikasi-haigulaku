@@ -65,3 +65,29 @@ class BalasanOffTest {
         LayananProduk.bacaBalasanOff("""{"status":0,"status_verbose":"product not found"}"""),
     )
 }
+
+class PenyaringBarcodeTest {
+    private val p = com.haigulaku.app.ui.PenyaringBarcode(3)
+
+    @Test fun diterimaSetelahTigaKaliSama() {
+        assertNull(p.terima("8991234567890"))
+        assertNull(p.terima("8991234567890"))
+        assertEquals("8991234567890", p.terima("8991234567890"))
+    }
+
+    @Test fun bacaanSalahSaatTertutupSebagianTidakLolos() {
+        // Saat barcode dibuka sedikit demi sedikit, bacaan awal bisa salah dan berubah-ubah.
+        assertNull(p.terima("1111111111116"))
+        assertNull(p.terima("2222222222222"))
+        assertNull(p.terima("8991234567890"))
+        assertNull(p.terima("8991234567890"))
+        assertEquals("8991234567890", p.terima("8991234567890"))
+    }
+
+    @Test fun frameKosongTidakMemutusHitungan() {
+        p.terima("8991234567890")
+        assertNull(p.terima(null))
+        p.terima("8991234567890")
+        assertEquals("8991234567890", p.terima("8991234567890"))
+    }
+}

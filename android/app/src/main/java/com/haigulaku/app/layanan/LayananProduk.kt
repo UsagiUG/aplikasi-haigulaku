@@ -25,6 +25,8 @@ sealed interface HasilBarcode {
     data class Ditemukan(val gizi: DataGiziSementara) : HasilBarcode
     /** Produk tidak ada, atau tidak punya data karbohidrat: lanjut ke OCR. */
     data object TidakDitemukan : HasilBarcode
+    /** Database produk tidak merespons atau error: tetap lanjut ke OCR, tetapi pesannya berbeda. */
+    data object DatabaseTidakMerespons : HasilBarcode
     data object GagalJaringan : HasilBarcode
 }
 
@@ -83,13 +85,15 @@ class LayananProduk(
                     404 -> HasilBarcode.TidakDitemukan
                     in 200..299 -> bacaBalasanOff(sambungan.inputStream.bufferedReader().use { it.readText() })
                     // OFF tidak merespons dengan benar: lanjut ke OCR (bagian 4 spec).
-                    else -> HasilBarcode.TidakDitemukan
+                    else -> HasilBarcode.DatabaseTidakMerespons
                 }
             } finally {
                 sambungan.disconnect()
             }
+        } catch (e: org.json.JSONException) {
+            HasilBarcode.DatabaseTidakMerespons
         } catch (e: java.net.SocketTimeoutException) {
-            HasilBarcode.TidakDitemukan // OFF tidak merespons: lanjut ke OCR
+            HasilBarcode.DatabaseTidakMerespons // OFF tidak merespons: lanjut ke OCR
         } catch (e: IOException) {
             HasilBarcode.GagalJaringan
         }
