@@ -4,7 +4,7 @@ Tujuan: membuktikan bahwa foto tabel **Informasi Nilai Gizi** dari HP bisa dibac
 **takaran saji, karbohidrat total, dan sajian per kemasan**, lewat server yang sudah jalan
 (`haigulaku-api`). Mesin OCR: **Azure AI Vision Read API v3.2**, tier gratis F0 (tersedia di semua region, termasuk India).
 
-Ini sesuai rancangan di LLM-for-diagram.md: OCR selalu lewat server, kunci API pihak ketiga hanya di server.
+Ini sesuai rancangan di `software-requirements/spec.md`: OCR selalu lewat server, kunci API pihak ketiga hanya di server.
 
 Isi folder: `main.py` (server lama + endpoint `/ocr`), `ocr_parse.py` (pengambil angka dari teks OCR),
 `requirements.txt`, `Dockerfile`, dan 2 file tes. Tes otomatis: 19 tes lulus (`python -m pytest` dari folder ini),
