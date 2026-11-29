@@ -17,7 +17,7 @@
 
 ## Kesimpulan singkat
 
-Sinkronisasi arah kirim + pemulihan sekali setelah login **bisa dibuat** dengan tiga endpoint dan satu tabel entri + satu tabel pengaturan per akun. Kontrak di brief cukup, dengan beberapa perubahan kecil (lihat di bawah). Hambatan utama untuk versi asli adalah **penyimpanan permanen di Azure**, bukan logika sinkronisasinya.
+Sinkronisasi arah kirim + pemulihan sekali setelah login **bisa dibuat** dengan tiga endpoint dan satu tabel entri + satu tabel pengaturan per akun. Kontrak awal sinkronisasi cukup, dengan beberapa perubahan kecil (lihat di bawah). Hambatan utama untuk versi asli adalah **penyimpanan permanen di Azure**, bukan logika sinkronisasinya.
 
 ## 1. Apakah kontrak API cukup untuk aturan sinkronisasi?
 
@@ -33,14 +33,14 @@ Sinkronisasi arah kirim + pemulihan sekali setelah login **bisa dibuat** dengan 
 
 **Jawaban: cukup**, dengan perubahan berikut.
 
-### Perubahan dari kontrak usulan (dan alasannya)
+### Perubahan dari kontrak awal (dan alasannya)
 
 1. **Penghapusan bersifat final.** Entri yang sudah terhapus tidak bisa ditimpa lagi, walaupun ada kiriman versi tidak terhapus dengan `diubah_pada` lebih baru. Penghapusan juga selalu menang atas versi tidak terhapus. Alasan: aturan "entri yang dihapus tidak boleh muncul lagi" tetap terjaga walaupun jam HP salah, dan aplikasi tidak punya fitur edit atau batal hapus.
 2. **Isi entri terhapus dibuang dari server.** Untuk tombstone, server hanya menyimpan `id`, `tanggal`, `diubah_pada`, dan `dihapus_pada`. Alasan: minimisasi data (UU No. 27 Tahun 2022). Data kesehatan yang sudah dihapus pengguna tidak perlu disimpan.
 3. **Arti "diterima" dan "diabaikan".** `diterima` = server sekarang menyimpan versi ini, termasuk kiriman ulang versi yang sama dan penghapusan untuk entri yang memang sudah terhapus. `diabaikan` = server menyimpan versi lain yang menang. **Aplikasi boleh menandai keduanya sebagai sudah tercadangkan**, karena keduanya berarti server sudah punya keputusan akhir.
 4. **Validasi lebih ketat:** waktu wajib memakai zona waktu (misalnya akhiran `Z`), kolom asing ditolak, nama makanan **boleh kosong** dan paling panjang 100 karakter, daftar entri 1–500 per permintaan, `nilai_batas_g` lebih dari 0 sampai 1000.
-6. **Waktu dari masa depan ditolak (422).** `diubah_pada` dan `dihapus_pada` yang lebih dari **5 menit di depan jam server** ditolak. Alasan: tanpa aturan ini, satu kiriman dari HP dengan jam salah (misalnya tahun 2099) akan selalu "paling baru", sehingga semua perubahan yang benar sesudahnya diabaikan selamanya.
 5. `PUT /sync/pengaturan` membalas `{"status": "diterima" | "diabaikan"}`.
+6. **Waktu dari masa depan ditolak (422).** `diubah_pada` dan `dihapus_pada` yang lebih dari **5 menit di depan jam server** ditolak. Alasan: tanpa aturan ini, satu kiriman dari HP dengan jam salah (misalnya tahun 2099) akan selalu "paling baru", sehingga semua perubahan yang benar sesudahnya diabaikan selamanya.
 
 ### Kontrak final
 
