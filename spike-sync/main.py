@@ -2,11 +2,12 @@
 
 Endpoint:
   GET  /health           -> cek server hidup
-  GET  /                 -> halaman uji: login Google, kirim entri contoh, pulihkan
+  GET  /                 -> halaman uji: login Google, kirim entri contoh, cek perubahan, pulihkan
   POST /auth/google      -> body {"id_token": "..."}; balas sub + email jika token sah
   POST /sync/entri       -> kirim entri baru, berubah, atau dihapus (wajib login)
   PUT  /sync/pengaturan  -> kirim batas harian (wajib login)
-  GET  /sync/pulihkan    -> ambil semua data akun, termasuk entri terhapus (wajib login)
+  GET  /sync/perubahan   -> cek berkala (K-20): perubahan sejak penanda, per halaman (wajib login)
+  GET  /sync/pulihkan    -> sementara dipertahankan: sama dengan /sync/perubahan dari 0 sampai habis
 
 Endpoint /sync/* wajib header: Authorization: Bearer <ID token Google>.
 Akun ditentukan oleh `sub` di dalam token, bukan oleh data yang dikirim aplikasi.
@@ -14,19 +15,20 @@ Akun ditentukan oleh `sub` di dalam token, bukan oleh data yang dikirim aplikasi
 import html
 import logging
 import os
+import re
 from functools import lru_cache
 from typing import Callable
 
 import cachecontrol
 import requests
-from fastapi import Depends, FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
 from pydantic import BaseModel, Field
 
-from db import PenyimpananSQLite
+from db import PenandaTidakDikenal, PenyimpananSQLite
 from model import KirimEntriIn, PengaturanIn
 
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
@@ -128,6 +130,24 @@ def sync_pengaturan(
     return db.simpan_pengaturan(sub, body)
 
 
+@app.get("/sync/perubahan")
+def sync_perubahan(
+    sejak: str = Query(default="", max_length=20),
+    batas: int = Query(default=200, ge=1, le=500),
+    sub: str = Depends(akun_saat_ini),
+    db: PenyimpananSQLite = Depends(ambil_penyimpanan),
+):
+    """Cek berkala (K-20). `sejak` kosong atau 0 = dari awal (pemulihan setelah login)."""
+    if sejak == "":
+        sejak = "0"
+    if not re.fullmatch(r"[0-9]+", sejak):
+        raise HTTPException(422, "sejak harus bilangan bulat >= 0")
+    try:
+        return db.baca_perubahan_sejak(sub, int(sejak), batas)
+    except PenandaTidakDikenal:
+        return JSONResponse(status_code=409, content={"kode": "penanda_tidak_dikenal"})
+
+
 @app.get("/sync/pulihkan")
 def sync_pulihkan(
     sub: str = Depends(akun_saat_ini),
@@ -152,11 +172,12 @@ button{padding:8px 12px;margin:4px 4px 4px 0}</style>
   <button onclick="kirimContoh()">Kirim 1 entri contoh</button>
   <button onclick="hapusTerakhir()">Hapus entri terakhir</button>
   <button onclick="aturBatas()">Atur batas 130 g</button>
-  <button onclick="pulihkan()">Pulihkan</button>
+  <button onclick="cekPerubahan()">Cek perubahan</button>
+  <button onclick="pulihkan()">Pulihkan (dari awal)</button>
 </p>
 <p>Hasil dari server:</p><pre id="out">(belum login)</pre>
 <script>
-let idToken = null, terakhir = null;
+let idToken = null, terakhir = null, penanda = '0';
 const out = document.getElementById('out');
 const tampil = async (r) => { out.textContent = 'HTTP ' + r.status + '\\n' + JSON.stringify(await r.json(), null, 2); };
 const kirim = (method, url, body) => {
@@ -186,7 +207,13 @@ async function aturBatas() {
   const r = kirim('PUT', '/sync/pengaturan', {jenis_batas: 'kustom', nilai_batas_g: 130, diubah_pada: new Date().toISOString()});
   if (r) await tampil(await r);
 }
-async function pulihkan() { const r = kirim('GET', '/sync/pulihkan'); if (r) await tampil(await r); }
+async function cekPerubahan() {
+  const r = kirim('GET', '/sync/perubahan?sejak=' + encodeURIComponent(penanda)); if (!r) return;
+  const res = await r; const data = await res.json();
+  if (res.ok) penanda = data.penanda;   // disimpan apa adanya, tidak dihitung (K-20)
+  out.textContent = 'HTTP ' + res.status + '\n' + JSON.stringify(data, null, 2);
+}
+async function pulihkan() { penanda = '0'; await cekPerubahan(); }
 </script>
 </body></html>"""
 
