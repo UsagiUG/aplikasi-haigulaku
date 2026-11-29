@@ -30,6 +30,9 @@ Berkas ini berisi tiga bagian: `todo`, `software requirements`, dan `decisions`.
   - [x] Cakupan Android: periksa setelah login dan saat aplikasi dibuka, tanpa WorkManager (K-21)
   - [ ] Diagram diperbarui sekaligus dalam satu perubahan: sequence dan activity Sinkronisasi (pemicu: login dan aplikasi dibuka, tanpa timer), sequence Login (pemulihan memakai mekanisme yang sama), class (operasi baru di K-20), component (tanpa WorkManager), catatan Sinkronkan Data di use case
   - [ ] Aplikasi: gabungkan perubahan dari server tanpa menimpa perubahan yang belum terkirim (aturan gabung di K-20)
+- [ ] OCR dengan bingkai panduan dan saran dari server (K-22)
+  - [ ] Diagram: activity OCR dan sequence barcode-OCR menampilkan bingkai panduan dan saran saat karbohidrat tidak terbaca
+  - [ ] Server: saran perbaikan foto di hasil OCR, beserta test
 - [ ] Sisipkan gambar diagram ke laporan
 - [x] Sequence barcode, cari menu, login dan pemulihan, hapus entri, dan sinkronisasi memakai perantara sinkronisasi (K-04)
 - [x] Component dan deployment dibuat
@@ -84,10 +87,15 @@ Aplikasi Android untuk mencatat asupan karbohidrat total harian dan memberi peri
 2. **Cari menu:** pengguna mencari di menu lokal (tersedia offline) dan melihat daftar hasil. Pengguna memilih satu menu dari daftar hasil, lalu sistem menampilkan **halaman detail menu**; dari halaman detail pengguna menentukan jumlah yang dikonsumsi dan mengonfirmasi. Halaman detail diperlukan karena nama saja tidak cukup membedakan makanan (misalnya makanan dari daerah berbeda dengan nama sama tetapi komposisi berbeda).
 3. **Input manual:** pengguna memasukkan jumlah karbohidrat langsung, dipilih dari menu utama.
 
+### Scan label gizi (OCR)
+- Layar kamera menampilkan bingkai panduan dan petunjuk "Isi bingkai dengan tabel Informasi Nilai Gizi". Aplikasi tidak memeriksa foto sebelum dikirim (OCR tidak berjalan di perangkat); bingkai hanya petunjuk visual. (K-22)
+- OCR dirancang untuk foto tabel yang memenuhi bingkai, lurus, dan terang. Foto di luar kondisi itu boleh gagal dibaca. (K-22)
+- Bila karbohidrat tidak terbaca, server menyertakan saran perbaikan foto berdasarkan teks yang terbaca, misalnya tabel terbaca tetapi tulisannya terlalu kecil di foto: "Dekatkan kamera sampai tabel memenuhi bingkai". (K-22)
+
 ### Jalur gagal
 - Tidak ada internet saat scan barcode atau OCR: pengguna diberi tahu dan dapat mencoba lagi tanpa kembali ke menu utama.
 - OFF tidak merespons atau barcode tidak ditemukan: lanjut ke OCR.
-- OCR gagal membaca: pengguna diberi tahu dan dapat mengulang.
+- OCR gagal membaca: pengguna diberi tahu, beserta saran dari server bila ada, dan dapat mengulang foto. (K-22)
 - Loop scan boleh berulang.
 - Input manual dipilih pengguna sendiri dari menu utama, tidak dipaksa oleh jumlah kegagalan.
 
@@ -332,3 +340,9 @@ Test minimal di server: halaman pertama dari 0, pembagian halaman dengan `masih_
 - Alasan: aplikasi tidak punya pemberitahuan, jadi pengguna hanya melihat data saat aplikasi terbuka, dan saat itu pemeriksaan sudah berjalan. WorkManager menambah sekitar setengah hari kerja Android, dan waktu jalannya di HP tidak bisa dijamin (paling cepat setiap 15 menit, Android bisa menundanya lebih lama untuk hemat baterai).
 - Ditolak: WorkManager sekarang (Opsi A); manfaatnya kecil dibanding risiko jadwal.
 - Konsekuensi: nama "cek berkala" tetap dipakai untuk mekanisme ini. Activity Sinkronisasi tidak punya awal dari timer, component tanpa WorkManager. Worker bisa ditambahkan nanti dengan memanggil `periksaPerubahan()` yang sama, tanpa mengubah server.
+
+## K-22 OCR: bingkai panduan dan saran dari server
+- Status: FINAL (2026-11-29)
+- Keputusan: (1) layar kamera scan label gizi menampilkan bingkai panduan statis dan petunjuk agar tabel Informasi Nilai Gizi memenuhi bingkai; OCR dirancang untuk foto seperti itu. (2) Bila karbohidrat tidak terbaca, server menyertakan saran perbaikan foto (misalnya "dekatkan kamera") yang ditentukan dari posisi dan ukuran teks yang terbaca; aplikasi menampilkannya bersama pesan gagal, dan pengguna dapat mengulang foto.
+- Alasan: pada uji spike OCR, kegagalan membaca karbohidrat terjadi pada foto yang tabelnya kecil di dalam foto (angka kecil tidak terbaca oleh OCR), bukan karena parser. Aplikasi tidak dapat menilai foto sebelum dikirim karena OCR tidak berjalan di perangkat (bagian 2), jadi petunjuk diberikan di awal (bingkai) dan sesudah OCR (saran dari server).
+- Ditolak: mendeteksi tabel langsung di kamera sebelum memotret (butuh pengenalan teks di perangkat, bertentangan dengan bagian 2); hanya menulis syarat foto tanpa bantuan di aplikasi (pengguna, termasuk lansia, tidak tahu kenapa gagal).
