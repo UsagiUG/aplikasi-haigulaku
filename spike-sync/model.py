@@ -1,7 +1,8 @@
-"""Bentuk data yang boleh dikirim aplikasi ke server sinkronisasi.
+"""Bentuk data yang boleh dikirim aplikasi ke server sinkronisasi, dan koreksi jam HP (K-23).
 
 Semua validasi isian ada di sini: data yang tidak sesuai ditolak FastAPI dengan 422
-sebelum sampai ke database.
+sebelum sampai ke database. Server tidak menolak kiriman karena jam HP; jam HP dikoreksi
+dengan metode Airship (lihat koreksi_waktu).
 """
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal, Optional
@@ -10,10 +11,10 @@ from uuid import UUID
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 MAKS_ENTRI_PER_PERMINTAAN = 500
-# Waktu dari HP boleh sedikit di depan jam server (jam HP tidak pernah persis sama),
-# tetapi tidak jauh. Tanpa batas ini, satu kiriman bertanggal 2099 akan "menang" selamanya
-# dan semua perubahan yang benar sesudahnya diabaikan.
-MAKS_LEBIH_CEPAT = timedelta(minutes=5)
+# tanggal entri hanya dihitung ulang dari waktu terkoreksi bila koreksinya lebih dari ini.
+# Koreksi kecil hanyalah jeda jaringan; tanpa batas ini, entri yang dicatat menjelang tengah
+# malam bisa pindah ke hari berikutnya hanya karena kiriman lambat.
+AMBANG_KOREKSI_TANGGAL = timedelta(minutes=5)
 Sumber = Literal["barcode", "ocr", "menu", "manual"]
 
 
@@ -22,10 +23,20 @@ def ke_utc_teks(waktu: datetime) -> str:
     return waktu.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
 
-def tidak_di_masa_depan(waktu: Optional[datetime]) -> Optional[datetime]:
-    if waktu is not None and waktu > datetime.now(timezone.utc) + MAKS_LEBIH_CEPAT:
-        raise ValueError("waktu lebih dari 5 menit di depan jam server; periksa jam perangkat")
-    return waktu
+def koreksi_waktu(waktu_hp: datetime, dikirim_pada: datetime, jam_server: datetime) -> datetime:
+    """Metode Airship (K-23): waktu terkoreksi = jam server saat menerima - (dikirim_pada - waktu_hp).
+
+    Selisih kirim dan kejadian diukur dengan jam HP yang sama, sehingga salah jam HP saling
+    meniadakan. Hasilnya tidak boleh melewati jam server (terjadi bila dikirim_pada lebih awal
+    dari waktu kejadian, misalnya jam HP dimundurkan di antara keduanya).
+    """
+    return min(jam_server - (dikirim_pada - waktu_hp), jam_server)
+
+
+def ke_zona(teks: str) -> timezone:
+    """'+07:00' -> timezone. Teks sudah dicek polanya oleh EntriIn."""
+    tanda = -1 if teks[0] == "-" else 1
+    return timezone(tanda * timedelta(hours=int(teks[1:3]), minutes=int(teks[4:6])))
 
 
 class EntriIn(BaseModel):
@@ -39,6 +50,10 @@ class EntriIn(BaseModel):
     sumber: Sumber
     diubah_pada: AwareDatetime
     dihapus_pada: Optional[AwareDatetime] = None
+    # Jam HP saat mengirim, untuk koreksi waktu (K-23).
+    dikirim_pada: AwareDatetime
+    # Zona waktu HP saat entri dicatat, mis. "+07:00", untuk menghitung tanggal (K-23).
+    zona_waktu: str = Field(pattern=r"^[+-]\d{2}:\d{2}$")
 
     @field_validator("nama_makanan")
     @classmethod
@@ -48,10 +63,13 @@ class EntriIn(BaseModel):
         v = v.strip()
         return v or None
 
-    @field_validator("diubah_pada", "dihapus_pada")
+    @field_validator("zona_waktu")
     @classmethod
-    def cek_jam(cls, v):
-        return tidak_di_masa_depan(v)
+    def cek_zona(cls, v: str) -> str:
+        # Zona waktu di dunia berada antara -12:00 dan +14:00.
+        if int(v[4:6]) >= 60 or abs(ke_zona(v).utcoffset(None)) > timedelta(hours=14):
+            raise ValueError("zona waktu tidak sah")
+        return v
 
 
 class KirimEntriIn(BaseModel):
@@ -66,8 +84,5 @@ class PengaturanIn(BaseModel):
     jenis_batas: Literal["standar", "kustom"]
     nilai_batas_g: float = Field(gt=0, le=1000)
     diubah_pada: AwareDatetime
-
-    @field_validator("diubah_pada")
-    @classmethod
-    def cek_jam(cls, v):
-        return tidak_di_masa_depan(v)
+    # Jam HP saat mengirim, untuk koreksi waktu (K-23).
+    dikirim_pada: AwareDatetime

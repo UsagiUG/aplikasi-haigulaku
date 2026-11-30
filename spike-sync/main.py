@@ -16,6 +16,7 @@ import html
 import logging
 import os
 import re
+from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Callable
 
@@ -92,6 +93,12 @@ def ambil_penyimpanan() -> PenyimpananSQLite:
     return _penyimpanan_bawaan()
 
 
+def jam_server() -> datetime:
+    """Dependency: jam server saat kiriman diterima, untuk koreksi waktu (K-23).
+    Di test diganti jam tetap."""
+    return datetime.now(timezone.utc)
+
+
 # ---------- Endpoint lama dari spike-server ----------
 class TokenIn(BaseModel):
     # ID token Google biasanya ~1-2 KB; batasi agar input aneh ditolak.
@@ -115,9 +122,10 @@ def sync_entri(
     body: KirimEntriIn,
     sub: str = Depends(akun_saat_ini),
     db: PenyimpananSQLite = Depends(ambil_penyimpanan),
+    sekarang: datetime = Depends(jam_server),
 ):
-    hasil = db.simpan_entri(sub, body.entri)
-    log.info("sync/entri: %d diterima, %d diabaikan", len(hasil["diterima"]), len(hasil["diabaikan"]))
+    hasil = db.simpan_entri(sub, body.entri, sekarang)
+    log.info("sync/entri: %d diterima", len(hasil["diterima"]))
     return hasil
 
 
@@ -126,8 +134,9 @@ def sync_pengaturan(
     body: PengaturanIn,
     sub: str = Depends(akun_saat_ini),
     db: PenyimpananSQLite = Depends(ambil_penyimpanan),
+    sekarang: datetime = Depends(jam_server),
 ):
-    return db.simpan_pengaturan(sub, body)
+    return db.simpan_pengaturan(sub, body, sekarang)
 
 
 @app.get("/sync/perubahan")
@@ -178,6 +187,9 @@ button{padding:8px 12px;margin:4px 4px 4px 0}</style>
 <p>Hasil dari server:</p><pre id="out">(belum login)</pre>
 <script>
 let idToken = null, terakhir = null, penanda = '0';
+// Zona waktu browser, mis. "+07:00" (K-23).
+const zona = (() => { const m = -new Date().getTimezoneOffset(), a = Math.abs(m);
+  return (m < 0 ? '-' : '+') + String(Math.floor(a / 60)).padStart(2, '0') + ':' + String(a % 60).padStart(2, '0'); })();
 const out = document.getElementById('out');
 const tampil = async (r) => { out.textContent = 'HTTP ' + r.status + '\\n' + JSON.stringify(await r.json(), null, 2); };
 const kirim = (method, url, body) => {
@@ -194,17 +206,20 @@ async function onCred(resp) {
 async function kirimContoh() {
   const sekarang = new Date().toISOString();
   terakhir = {id: crypto.randomUUID(), tanggal: sekarang.slice(0, 10), nama_makanan: 'Nasi putih (contoh)',
-    karbohidrat_g: 40, sumber: 'manual', diubah_pada: sekarang, dihapus_pada: null};
-  const r = kirim('POST', '/sync/entri', {entri: [terakhir]}); if (r) await tampil(await r);
+    karbohidrat_g: 40, sumber: 'manual', diubah_pada: sekarang, dihapus_pada: null, zona_waktu: zona};
+  const r = kirim('POST', '/sync/entri', {entri: [{...terakhir, dikirim_pada: new Date().toISOString()}]});
+  if (r) await tampil(await r);
 }
 async function hapusTerakhir() {
   if (!terakhir) { out.textContent = 'Kirim entri contoh dulu.'; return; }
   const sekarang = new Date().toISOString();
-  const r = kirim('POST', '/sync/entri', {entri: [{...terakhir, diubah_pada: sekarang, dihapus_pada: sekarang}]});
+  const r = kirim('POST', '/sync/entri', {entri: [{...terakhir, diubah_pada: sekarang, dihapus_pada: sekarang,
+    dikirim_pada: new Date().toISOString()}]});
   if (r) await tampil(await r);
 }
 async function aturBatas() {
-  const r = kirim('PUT', '/sync/pengaturan', {jenis_batas: 'kustom', nilai_batas_g: 130, diubah_pada: new Date().toISOString()});
+  const r = kirim('PUT', '/sync/pengaturan', {jenis_batas: 'kustom', nilai_batas_g: 130, diubah_pada: new Date().toISOString(),
+    dikirim_pada: new Date().toISOString()});
   if (r) await tampil(await r);
 }
 async function cekPerubahan() {

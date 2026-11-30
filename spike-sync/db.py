@@ -6,20 +6,27 @@ ke database lain (misalnya PostgreSQL di Azure), cukup buat kelas baru dengan fu
 
 Aturan yang dijaga di sini:
 - Data selalu disimpan per akun (sub Google). Akun hanya bisa membaca datanya sendiri.
-- Entri yang sama (sub, id) ditimpa hanya bila versi yang masuk lebih baru.
-- Penghapusan disimpan sebagai tombstone dan bersifat final: entri yang sudah dihapus
-  tidak bisa "hidup" lagi, walaupun ada kiriman versi tidak terhapus dengan jam yang lebih baru.
+- Waktu dari HP dikoreksi dengan metode Airship sebelum disimpan (K-23, koreksi_waktu di
+  model.py). Server tidak menolak kiriman karena jam HP.
+- Entri tidak bisa diubah di aplikasi, jadi server memeriksa id dulu (K-23):
+  - id belum ada: simpan dengan waktu terkoreksi.
+  - id sudah ada dan kiriman berupa penghapusan: penghapusan menang. Penghapusan bersifat
+    final: entri yang sudah dihapus tidak bisa "hidup" lagi.
+  - id sudah ada dan kiriman bukan penghapusan: kiriman ulang. Dibalas diterima tanpa
+    membandingkan waktu, dan tidak ada yang berubah.
+- Batas harian: satu baris per akun, waktu terkoreksi yang paling akhir menang.
 - Isi entri yang dihapus (nama makanan, karbohidrat, sumber) dibuang dari server.
 - Nomor urut per akun (K-20): setiap entri atau pengaturan yang benar-benar berubah di server
   mendapat nomor urut akun berikutnya. Kenaikan nomor dan penulisan baris terjadi dalam satu
   transaksi yang mengunci penulisan (BEGIN IMMEDIATE), sehingga nomor tidak pernah tertukar
-  urutan atau terlewat dibaca. Kiriman yang diabaikan tidak menaikkan nomor.
+  urutan atau terlewat dibaca. Kiriman yang tidak mengubah apa pun tidak menaikkan nomor.
 - Semua perintah SQL memakai parameter (?), bukan teks yang disambung, untuk mencegah SQL injection.
 """
 import sqlite3
 from contextlib import closing
+from datetime import date, datetime
 
-from model import EntriIn, PengaturanIn, ke_utc_teks
+from model import AMBANG_KOREKSI_TANGGAL, EntriIn, PengaturanIn, ke_utc_teks, ke_zona, koreksi_waktu
 
 SKEMA = """
 CREATE TABLE IF NOT EXISTS akun (
@@ -48,21 +55,16 @@ CREATE TABLE IF NOT EXISTS pengaturan (
 );
 """
 
-# Timpa hanya bila entri di server belum terhapus, dan yang masuk adalah penghapusan
-# atau versi yang lebih baru. Baris yang ditimpa mendapat nomor urut baru.
-SQL_SIMPAN_ENTRI = """
+SQL_ENTRI_BARU = """
 INSERT INTO entri (sub, id, tanggal, nama_makanan, karbohidrat_g, sumber, diubah_pada, dihapus_pada, nomor)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (sub, id) DO UPDATE SET
-    tanggal       = excluded.tanggal,
-    nama_makanan  = excluded.nama_makanan,
-    karbohidrat_g = excluded.karbohidrat_g,
-    sumber        = excluded.sumber,
-    diubah_pada   = excluded.diubah_pada,
-    dihapus_pada  = excluded.dihapus_pada,
-    nomor         = excluded.nomor
-WHERE entri.dihapus_pada IS NULL
-  AND (excluded.dihapus_pada IS NOT NULL OR excluded.diubah_pada > entri.diubah_pada)
+"""
+
+# Penghapusan entri yang sudah ada. tanggal tidak diubah; isi entri dibuang.
+SQL_HAPUS_ENTRI = """
+UPDATE entri SET nama_makanan = NULL, karbohidrat_g = NULL, sumber = NULL,
+                 diubah_pada = ?, dihapus_pada = ?, nomor = ?
+ WHERE sub = ? AND id = ?
 """
 
 SQL_SIMPAN_PENGATURAN = """
@@ -88,6 +90,15 @@ SELECT 'pengaturan' AS jenis, nomor, NULL, NULL, NULL, NULL, NULL,
 ORDER BY nomor
 LIMIT ?
 """
+
+
+def hitung_tanggal(e: EntriIn, diubah_terkoreksi: datetime) -> date:
+    """tanggal entri (K-23): dihitung dari waktu terkoreksi dalam zona waktu HP saat entri dicatat,
+    tetapi hanya bila koreksinya lebih dari AMBANG_KOREKSI_TANGGAL. Selain itu tanggal dari HP dipakai.
+    Entri tidak bisa diubah, jadi diubah_pada entri baru sama dengan waktu entri dicatat."""
+    if abs(diubah_terkoreksi - e.diubah_pada) <= AMBANG_KOREKSI_TANGGAL:
+        return e.tanggal
+    return diubah_terkoreksi.astimezone(ke_zona(e.zona_waktu)).date()
 
 
 class PenandaTidakDikenal(Exception):
@@ -127,50 +138,51 @@ class PenyimpananSQLite:
         conn.execute("UPDATE akun SET nomor_urut = ? WHERE sub = ?", (nomor, sub))
         conn.execute("COMMIT")
 
-    def simpan_entri(self, sub: str, daftar: list[EntriIn]) -> dict:
-        diterima, diabaikan = [], []
+    def simpan_entri(self, sub: str, daftar: list[EntriIn], jam_server: datetime) -> dict:
+        """Simpan kiriman entri (K-23). `jam_server` = jam server saat kiriman diterima.
+
+        Balasan tetap memakai bentuk {"diterima": [...], "diabaikan": [...]} dari K-20. Sejak K-23
+        semua entri yang sah diterima, jadi "diabaikan" selalu kosong.
+        """
+        diterima = []
         with closing(self._buka()) as conn:
             nomor = self._mulai_tulis(conn, sub)
             try:
                 for e in daftar:
                     id_ = str(e.id)
-                    diubah = ke_utc_teks(e.diubah_pada)
-                    if e.dihapus_pada is None:
-                        isi = (e.nama_makanan, e.karbohidrat_g, e.sumber)
-                        dihapus = None
-                    else:
-                        isi = (None, None, None)  # isi entri terhapus tidak disimpan
-                        dihapus = ke_utc_teks(e.dihapus_pada)
-                    cur = conn.execute(
-                        SQL_SIMPAN_ENTRI,
-                        (sub, id_, e.tanggal.isoformat(), *isi, diubah, dihapus, nomor + 1),
-                    )
-                    if cur.rowcount == 1:
-                        nomor += 1
-                        diterima.append(id_)
-                        continue
-                    # Tidak ditimpa (nomor tidak naik). Dua keadaan tetap dihitung diterima,
-                    # supaya aplikasi menandainya sudah tercadangkan:
-                    # - kiriman ulang versi yang sama (idempoten)
-                    # - penghapusan untuk entri yang di server memang sudah terhapus
+                    diterima.append(id_)
+                    diubah = koreksi_waktu(e.diubah_pada, e.dikirim_pada, jam_server)
+                    dihapus = (koreksi_waktu(e.dihapus_pada, e.dikirim_pada, jam_server)
+                               if e.dihapus_pada is not None else None)
                     ada = conn.execute(
-                        "SELECT diubah_pada, dihapus_pada FROM entri WHERE sub = ? AND id = ?",
-                        (sub, id_),
+                        "SELECT dihapus_pada FROM entri WHERE sub = ? AND id = ?", (sub, id_)
                     ).fetchone()
-                    sama = ada["diubah_pada"] == diubah and ada["dihapus_pada"] == dihapus
-                    sudah_terhapus = dihapus is not None and ada["dihapus_pada"] is not None
-                    if sama or sudah_terhapus:
-                        diterima.append(id_)
-                    else:
-                        diabaikan.append(id_)
+                    if ada is None:
+                        if dihapus is None:
+                            isi = (e.nama_makanan, e.karbohidrat_g, e.sumber)
+                        else:
+                            isi = (None, None, None)  # dicatat lalu dihapus sebelum terkirim
+                        conn.execute(SQL_ENTRI_BARU, (
+                            sub, id_, hitung_tanggal(e, diubah).isoformat(), *isi,
+                            ke_utc_teks(diubah), ke_utc_teks(dihapus) if dihapus else None, nomor + 1,
+                        ))
+                        nomor += 1
+                    elif dihapus is not None and ada["dihapus_pada"] is None:
+                        conn.execute(SQL_HAPUS_ENTRI, (
+                            ke_utc_teks(diubah), ke_utc_teks(dihapus), nomor + 1, sub, id_,
+                        ))
+                        nomor += 1
+                    # Selain itu kiriman ulang, atau penghapusan entri yang memang sudah
+                    # terhapus: tidak ada yang berubah, nomor urut tidak naik.
                 self._selesai_tulis(conn, sub, nomor)
             except BaseException:
                 conn.execute("ROLLBACK")
                 raise
-        return {"diterima": diterima, "diabaikan": diabaikan}
+        return {"diterima": diterima, "diabaikan": []}
 
-    def simpan_pengaturan(self, sub: str, p: PengaturanIn) -> dict:
-        diubah = ke_utc_teks(p.diubah_pada)
+    def simpan_pengaturan(self, sub: str, p: PengaturanIn, jam_server: datetime) -> dict:
+        """Waktu terkoreksi yang paling akhir menang (K-23). Tanpa penanganan kiriman ulang khusus."""
+        diubah = ke_utc_teks(koreksi_waktu(p.diubah_pada, p.dikirim_pada, jam_server))
         with closing(self._buka()) as conn:
             nomor = self._mulai_tulis(conn, sub)
             try:
@@ -181,17 +193,11 @@ class PenyimpananSQLite:
                 if cur.rowcount == 1:
                     self._selesai_tulis(conn, sub, nomor + 1)
                     return {"status": "diterima"}
-                ada = conn.execute(
-                    "SELECT jenis_batas, nilai_batas_g, diubah_pada FROM pengaturan WHERE sub = ?",
-                    (sub,),
-                ).fetchone()
                 conn.execute("COMMIT")
             except BaseException:
                 conn.execute("ROLLBACK")
                 raise
-        sama = (ada["diubah_pada"], ada["jenis_batas"], ada["nilai_batas_g"]) == (
-            diubah, p.jenis_batas, p.nilai_batas_g)
-        return {"status": "diterima" if sama else "diabaikan"}
+        return {"status": "diabaikan"}
 
     def baca_perubahan_sejak(self, sub: str, sejak: int, batas: int) -> dict:
         """bacaPerubahanSejak(akun, penanda, batas) di K-20.

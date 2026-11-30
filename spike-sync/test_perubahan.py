@@ -50,6 +50,8 @@ def entri(id_=None, diubah=None, dihapus=None, karbo=54.5, nama="Nasi goreng"):
         "sumber": "menu",
         "diubah_pada": diubah or jam(-60),
         "dihapus_pada": dihapus,
+        "dikirim_pada": jam(),  # jam HP benar dan langsung terkirim
+        "zona_waktu": "+07:00",
     }
 
 
@@ -61,7 +63,8 @@ def kirim(klien, token, *daftar):
 
 def atur(klien, nilai, waktu, token=TOKEN_A):
     r = klien.put("/sync/pengaturan", headers=kepala(token),
-                  json={"jenis_batas": "kustom", "nilai_batas_g": nilai, "diubah_pada": waktu})
+                  json={"jenis_batas": "kustom", "nilai_batas_g": nilai, "diubah_pada": waktu,
+                        "dikirim_pada": jam()})
     assert r.status_code == 200
     return r.json()
 
@@ -170,13 +173,22 @@ def test_pengaturan_ikut_dihitung_dalam_batas(klien):
     assert data["masih_ada"] is True
 
 
-# 6. Versi lama yang diabaikan tidak menaikkan nomor urut
-def test_versi_lama_tidak_menaikkan_nomor(klien):
+# 6. Kiriman yang tidak mengubah apa pun tidak menaikkan nomor urut
+def test_kiriman_ulang_tidak_menaikkan_nomor(klien):
     e = entri(diubah=jam(-30))
     kirim(klien, TOKEN_A, e)
-    assert kirim(klien, TOKEN_A, dict(e, diubah_pada=jam(-90)))["diabaikan"] == [e["id"]]
-    kirim(klien, TOKEN_A, e)  # kirim ulang versi yang sama
+    kirim(klien, TOKEN_A, dict(e, diubah_pada=jam(-90)))  # kiriman ulang (K-23)
+    kirim(klien, TOKEN_A, e)
     assert perubahan(klien, "0")["penanda"] == "1"
+
+
+def test_penghapusan_ulang_tidak_menaikkan_nomor(klien):
+    e = entri()
+    hapus = dict(e, diubah_pada=jam(-5), dihapus_pada=jam(-5))
+    kirim(klien, TOKEN_A, e)
+    kirim(klien, TOKEN_A, hapus)
+    kirim(klien, TOKEN_A, hapus)
+    assert perubahan(klien, "0")["penanda"] == "2"
 
 
 def test_pengaturan_lama_tidak_menaikkan_nomor(klien):
@@ -185,12 +197,12 @@ def test_pengaturan_lama_tidak_menaikkan_nomor(klien):
     assert perubahan(klien, "0")["penanda"] == "1"
 
 
-def test_versi_baru_menaikkan_nomor(klien):
+def test_penghapusan_menaikkan_nomor(klien):
     e = entri(diubah=jam(-90))
     kirim(klien, TOKEN_A, e)
-    kirim(klien, TOKEN_A, dict(e, diubah_pada=jam(-30), karbohidrat_g=10))
+    kirim(klien, TOKEN_A, dict(e, diubah_pada=jam(-30), dihapus_pada=jam(-30)))
     data = perubahan(klien, "1")
-    assert data["penanda"] == "2" and data["entri"][0]["karbohidrat_g"] == 10
+    assert data["penanda"] == "2" and data["entri"][0]["dihapus_pada"] is not None
 
 
 # 7. Akun A tidak melihat perubahan akun B
