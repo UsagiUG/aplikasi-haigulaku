@@ -5,8 +5,11 @@ Endpoint:
   GET  /             -> halaman uji "Sign in with Google" (buka dari HP)
   POST /auth/google  -> body {"id_token": "..."}; balas sub + email jika token sah
   GET  /ocr          -> halaman uji foto label gizi (buka dari HP)
-  POST /ocr          -> body = byte gambar (JPEG/PNG/HEIC); balas teks OCR + angka gizi
+  POST /ocr          -> body = byte gambar (JPEG/PNG/HEIC); balas teks OCR + angka gizi (wajib login)
   POST /sampel       -> simpan foto + laporan + angka benar ke Blob Storage (butuh passcode)
+
+POST /ocr wajib header: Authorization: Bearer <ID token Google>, karena spec bagian 2:
+fitur OCR hanya dapat dipakai oleh pengguna yang sudah login.
 """
 import base64
 import hmac
@@ -19,11 +22,14 @@ import uuid
 from datetime import datetime, timezone
 import os
 import time
+from typing import Callable
 
+import cachecontrol
 import requests
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
 from PIL import Image, ImageOps
@@ -64,7 +70,49 @@ def _heic_ke_jpeg(b: bytes) -> bytes:
 # "dev" berarti server dijalankan tanpa versi (mis. langsung di laptop).
 VERSI = os.environ.get("VERSI", "").strip() or "dev"
 app = FastAPI(title="HaiGulaKu spike", docs_url=None, redoc_url=None)
-_google_request = google_requests.Request()
+# google-auth sendiri tidak menyimpan kunci publik Google, jadi tanpa ini setiap permintaan
+# mengunduh ulang kunci itu. CacheControl menyimpannya selama yang diizinkan header
+# Cache-Control dari Google (cara yang disarankan dokumentasi google-auth).
+_google_request = google_requests.Request(session=cachecontrol.CacheControl(requests.Session()))
+
+
+# ---------- Verifikasi login Google (disalin dari spike-sync) ----------
+def verifikasi_token_google(token: str) -> dict:
+    """Cek tanda tangan, masa berlaku, issuer, audience == Client ID, dan email terverifikasi."""
+    if not GOOGLE_CLIENT_ID:
+        raise HTTPException(503, "GOOGLE_CLIENT_ID belum diset di server")
+    try:
+        claims = id_token.verify_oauth2_token(
+            token, _google_request, GOOGLE_CLIENT_ID, clock_skew_in_seconds=10
+        )
+    except ValueError as e:
+        # Jangan pernah log token-nya, cukup alasannya.
+        log.info("token ditolak: %s", e)
+        raise HTTPException(401, "ID token tidak sah")
+    if not claims.get("email_verified"):
+        raise HTTPException(401, "Email Google belum terverifikasi")
+    return claims
+
+
+def ambil_pemverifikasi() -> Callable[[str], dict]:
+    """Dependency. Di test diganti versi palsu lewat app.dependency_overrides."""
+    return verifikasi_token_google
+
+
+_bearer = HTTPBearer(auto_error=False)
+
+
+def akun_saat_ini(
+    kredensial: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    verifikasi: Callable[[str], dict] = Depends(ambil_pemverifikasi),
+) -> str:
+    """Kembalikan `sub` akun yang sedang login. Tanpa token sah: 401."""
+    if kredensial is None or kredensial.scheme.lower() != "bearer":
+        raise HTTPException(401, "Wajib login", headers={"WWW-Authenticate": "Bearer"})
+    token = kredensial.credentials
+    if not 20 <= len(token) <= 4096:
+        raise HTTPException(401, "ID token tidak sah", headers={"WWW-Authenticate": "Bearer"})
+    return verifikasi(token)["sub"]
 
 
 class TokenIn(BaseModel):
@@ -80,21 +128,8 @@ def health():
 
 
 @app.post("/auth/google")
-def auth_google(body: TokenIn):
-    if not GOOGLE_CLIENT_ID:
-        raise HTTPException(503, "GOOGLE_CLIENT_ID belum diset di server")
-    try:
-        # Memeriksa tanda tangan (kunci publik Google), masa berlaku,
-        # issuer (accounts.google.com) dan audience == GOOGLE_CLIENT_ID.
-        claims = id_token.verify_oauth2_token(
-            body.id_token, _google_request, GOOGLE_CLIENT_ID, clock_skew_in_seconds=10
-        )
-    except ValueError as e:
-        # Jangan pernah log token-nya, cukup alasannya.
-        log.info("token ditolak: %s", e)
-        raise HTTPException(401, "ID token tidak sah")
-    if not claims.get("email_verified"):
-        raise HTTPException(401, "Email Google belum terverifikasi")
+def auth_google(body: TokenIn, verifikasi: Callable[[str], dict] = Depends(ambil_pemverifikasi)):
+    claims = verifikasi(body.id_token)
     return {"sub": claims["sub"], "email": claims.get("email"), "name": claims.get("name")}
 
 
@@ -167,7 +202,8 @@ def _azure_read(gambar: bytes):
 
 
 @app.post("/ocr")
-async def ocr(request: Request):
+async def ocr(request: Request, sub: str = Depends(akun_saat_ini)):
+    # Token dicek sebelum gambar dibaca, jadi tanpa login tidak ada kuota Azure yang terpakai.
     if not (AZURE_VISION_ENDPOINT and AZURE_VISION_KEY):
         raise HTTPException(503, "AZURE_VISION_ENDPOINT / AZURE_VISION_KEY belum diset di server")
     if int(request.headers.get("content-length") or 0) > MAX_GAMBAR:
@@ -199,15 +235,19 @@ OCR_PAGE = """<!doctype html>
 <title>Uji OCR label gizi</title>
 <style>body{font-family:sans-serif;margin:16px;max-width:640px}pre{background:#eee;padding:10px;white-space:pre-wrap;word-break:break-word;font-size:13px}
 table{border-collapse:collapse}td{border:1px solid #bbb;padding:4px 8px}label.b{display:inline-block;padding:14px 18px;background:#1a73e8;color:#fff;border-radius:8px;font-size:18px}
-img{max-width:100%;margin-top:8px}
+img{max-width:100%;margin-top:8px}[hidden]{display:none!important}
 .kotak{border:1px solid #bbb;border-radius:8px;padding:10px;margin:10px 0}.ket{font-size:14px;color:#555}
 label.isi{display:block;margin-top:10px;font-size:15px}
 label.isi input{display:block;box-sizing:border-box;width:100%;max-width:320px;margin-top:3px;padding:8px;font-size:16px}
 .baris{display:flex;gap:6px;max-width:320px}.baris input{flex:1;min-width:0}.baris select{margin-top:3px;padding:8px;font-size:16px}</style></head><body>
 <h2>Uji OCR label gizi</h2>
 <p style="color:#666;font-size:13px">versi server: __VERSI__</p>
+<div class="kotak"><b>Login Google</b> <span class="ket">(OCR hanya untuk pengguna yang sudah login)</span>
+<div id="g_id_onload" data-client_id="__CID__" data-callback="onCred" data-auto_prompt="false"></div>
+<div class="g_id_signin" data-type="standard" style="margin-top:6px"></div>
+<p id="lg" class="ket">Belum login.</p></div>
 <p>Foto tabel <b>Informasi Nilai Gizi</b> dari dekat, lurus, dan terang. Foto hanya disimpan kalau kamu menekan <b>Kirim sebagai sampel</b> (untuk uji tim, dihapus setelah uji selesai).</p>
-<label class="b">Ambil / pilih foto<input id="f" type="file" accept="image/*" hidden></label>
+<label class="b" id="ambil" hidden>Ambil / pilih foto<input id="f" type="file" accept="image/*" hidden></label>
 <p id="st"></p>
 <p id="fi" style="color:#666;font-size:14px"></p>
 <table id="tb"></table>
@@ -249,6 +289,18 @@ function isi(g) {
   $('tb').innerHTML = h;
 }
 let salinan = '', fotoTerakhir = null, msTerakhir = null;
+let tokenGoogle = '';  // ID token hanya disimpan di memori halaman, tidak di localStorage
+function isiToken(t) {  // bagian tengah token (payload) berisi email; hanya untuk ditampilkan
+  const b = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+  return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b), c => c.charCodeAt(0))));
+}
+function onCred(resp) {
+  tokenGoogle = resp.credential;
+  let email = '';
+  try { email = isiToken(tokenGoogle).email || ''; } catch (e) {}
+  $('lg').textContent = 'Login sebagai ' + email + '. Kalau nanti muncul "sesi login habis", tekan tombol login lagi.';
+  $('ambil').hidden = false;
+}
 function simpanLokal(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function ambilLokal(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
 $('kode').value = ambilLokal('passcode'); $('ini').value = ambilLokal('inisial');
@@ -312,10 +364,16 @@ $('f').onchange = async e => {
     }
     $('st').textContent = 'mengirim ' + Math.round(blob.size / 1024) + ' KB ke server...';
     const t0 = performance.now();
-    const r = await fetch('/ocr', {method: 'POST', headers: {'Content-Type': 'application/octet-stream'}, body: blob});
+    const r = await fetch('/ocr', {method: 'POST', body: blob,
+      headers: {'Content-Type': 'application/octet-stream', 'Authorization': 'Bearer ' + tokenGoogle}});
     const teks = await r.text();
     let j; try { j = JSON.parse(teks); } catch (e) { j = {detail: teks.slice(0, 300)}; }
     const total = Math.round(performance.now() - t0);
+    if (r.status === 401) {  // token habis masa berlakunya atau ditolak: minta login ulang
+      tokenGoogle = ''; $('ambil').hidden = true;
+      $('lg').textContent = 'Sesi login habis atau ditolak (' + (j.detail || '') + '). Tekan tombol login lagi, lalu pilih foto lagi.';
+      $('st').textContent = 'HTTP 401: perlu login ulang'; return;
+    }
     fotoTerakhir = blob; msTerakhir = total;  // foto yang sama dengan yang dikirim ke /ocr
     if (!r.ok) { $('st').textContent = 'HTTP ' + r.status + ' setelah ' + total + ' ms: ' + (j.detail || JSON.stringify(j)); return; }
     $('st').textContent = 'Selesai. Total ' + total + ' ms (OCR Azure ' + j.durasi_ocr_ms + ' ms)';
@@ -325,7 +383,10 @@ $('f').onchange = async e => {
   } catch (err) { $('st').textContent = 'Gagal: ' + err; }
   finally { laporan(respon); if (fotoTerakhir) $('smp').hidden = false; }
 };
-</script></body></html>"""
+</script>
+<!-- dimuat setelah script di atas supaya fungsi onCred sudah ada saat tombol login dibuat -->
+<script src="https://accounts.google.com/gsi/client" async></script>
+</body></html>"""
 
 
 def _angka(v, wajib=False):
@@ -419,4 +480,6 @@ async def sampel(request: Request):
 
 @app.get("/ocr", response_class=HTMLResponse)
 def ocr_page():
-    return HTMLResponse(OCR_PAGE.replace("__VERSI__", VERSI))
+    if not GOOGLE_CLIENT_ID:
+        return HTMLResponse("<p>GOOGLE_CLIENT_ID belum diset di server, jadi login (dan OCR) belum bisa dipakai.</p>")
+    return HTMLResponse(OCR_PAGE.replace("__VERSI__", VERSI).replace("__CID__", html.escape(GOOGLE_CLIENT_ID)))

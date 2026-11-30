@@ -7,10 +7,24 @@ from fastapi.testclient import TestClient
 os.environ["AZURE_VISION_ENDPOINT"] = "https://contoh.cognitiveservices.azure.com/"
 os.environ["AZURE_VISION_KEY"] = "kunci-palsu"
 os.environ["VERSI"] = "a1b2c3d"
+os.environ["GOOGLE_CLIENT_ID"] = "contoh.apps.googleusercontent.com"
 import main  # noqa: E402
 
 importlib.reload(main)
-client = TestClient(main.app)
+TOKEN_SAH = "token-sah-" + "x" * 30
+
+
+def verifikasi_palsu(token):
+    """Pengganti verifikasi Google: hanya TOKEN_SAH yang diterima."""
+    if token != TOKEN_SAH:
+        raise main.HTTPException(401, "ID token tidak sah")
+    return {"sub": "123", "email": "penguji@example.com", "email_verified": True}
+
+
+main.app.dependency_overrides[main.ambil_pemverifikasi] = lambda: verifikasi_palsu
+# Semua permintaan memakai token sah, kecuali test login di bawah yang memakai klien sendiri.
+client = TestClient(main.app, headers={"Authorization": "Bearer " + TOKEN_SAH})
+tanpa_login = TestClient(main.app)
 JPEG = b"\xff\xd8\xff\xe0" + b"0" * 100
 
 
@@ -59,6 +73,7 @@ def test_terlalu_besar_ditolak():
 def test_halaman_dan_health():
     assert client.get("/ocr").status_code == 200
     assert main.VERSI in client.get("/ocr").text
+    assert "contoh.apps.googleusercontent.com" in client.get("/ocr").text  # tombol login Google
     assert client.get("/health").json()["versi"] == "a1b2c3d"
     assert client.get("/health").json()["ocr_set"] is True
 
@@ -86,6 +101,62 @@ def test_heic_diubah_ke_jpeg(monkeypatch):
 
 def test_heic_rusak_ditolak():
     assert client.post("/ocr", content=b"\0\0\0\x18ftypheic" + b"0" * 50).status_code == 415
+
+
+# ---------- login di /ocr (spec bagian 2: OCR hanya untuk pengguna yang sudah login) ----------
+def _azure_tidak_boleh_dipanggil(monkeypatch):
+    def gagal(*a, **kw):
+        raise AssertionError("Azure tidak boleh dipanggil tanpa login sah")
+    monkeypatch.setattr(main.requests, "post", gagal)
+
+
+def test_ocr_tanpa_token_ditolak(monkeypatch):
+    _azure_tidak_boleh_dipanggil(monkeypatch)
+    r = tanpa_login.post("/ocr", content=JPEG)
+    assert r.status_code == 401 and r.headers["WWW-Authenticate"] == "Bearer"
+
+
+def test_ocr_token_tidak_sah_ditolak(monkeypatch):
+    _azure_tidak_boleh_dipanggil(monkeypatch)
+    for header in ("Bearer token-palsu-" + "y" * 30, "Bearer pendek", "Basic " + TOKEN_SAH):
+        r = tanpa_login.post("/ocr", content=JPEG, headers={"Authorization": header})
+        assert r.status_code == 401, header
+
+
+def test_verifikasi_tanpa_client_id(monkeypatch):
+    monkeypatch.setattr(main, "GOOGLE_CLIENT_ID", "")
+    try:
+        main.verifikasi_token_google(TOKEN_SAH)
+        assert False, "seharusnya 503"
+    except main.HTTPException as e:
+        assert e.status_code == 503
+
+
+def test_verifikasi_email_belum_terverifikasi(monkeypatch):
+    monkeypatch.setattr(main.id_token, "verify_oauth2_token",
+                        lambda *a, **kw: {"sub": "1", "email_verified": False})
+    try:
+        main.verifikasi_token_google(TOKEN_SAH)
+        assert False, "seharusnya 401"
+    except main.HTTPException as e:
+        assert e.status_code == 401
+
+
+def test_verifikasi_token_ditolak_google(monkeypatch):
+    def tolak(*a, **kw):
+        raise ValueError("Token expired")
+    monkeypatch.setattr(main.id_token, "verify_oauth2_token", tolak)
+    try:
+        main.verifikasi_token_google(TOKEN_SAH)
+        assert False, "seharusnya 401"
+    except main.HTTPException as e:
+        assert e.status_code == 401
+
+
+def test_auth_google():
+    r = tanpa_login.post("/auth/google", json={"id_token": TOKEN_SAH})
+    assert r.status_code == 200 and r.json()["sub"] == "123"
+    assert tanpa_login.post("/auth/google", json={"id_token": "token-palsu-" + "y" * 30}).status_code == 401
 
 
 # ---------- /sampel ----------

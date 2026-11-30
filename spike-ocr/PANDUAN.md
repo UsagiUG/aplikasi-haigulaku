@@ -7,10 +7,10 @@ Tujuan: membuktikan bahwa foto tabel **Informasi Nilai Gizi** dari HP bisa dibac
 Ini sesuai rancangan di `software-requirements/spec.md`: OCR selalu lewat server, kunci API pihak ketiga hanya di server.
 
 Isi folder: `main.py` (server lama + endpoint `/ocr`), `ocr_parse.py` (pengambil angka dari teks OCR),
-`requirements.txt`, `Dockerfile`, dan 2 file tes. Tes otomatis: 19 tes lulus (`python -m pytest` dari folder ini),
+`requirements.txt`, `Dockerfile`, dan 2 file tes. Tes otomatis: 31 tes lulus (`python -m pytest` dari folder ini),
 mencakup parser untuk tabel yang terpecah kolom, desimal koma, "<1 g", "2O g" jadi 20, label berbentuk paragraf, gula sengaja tidak dibaca,
 angka %AKG tidak dipakai, sajian per kemasan desimal (27,5); endpoint menolak file bukan gambar (415) dan file >6 MB (413),
-mengubah HEIC ke JPEG, dan pengiriman sampel.
+mengubah HEIC ke JPEG, pengiriman sampel, dan menolak `/ocr` tanpa token Google yang sah (401) sebelum Azure dipanggil.
 Yang **tidak** dicakup tes otomatis: panggilan sungguhan ke Azure dan foto label asli. Itu tugas spike ini.
 
 > Catat jam mulai dan selesai, dan isi tabel hasil di Langkah 5. Itu bahan keputusan "OCR masuk atau dipotong".
@@ -82,7 +82,9 @@ Buka `https://<fqdn>/health` dari HP (`<fqdn>` = alamat yang dicetak perintah te
 Harus muncul `"ocr_set": true`.
 
 ## Langkah 5 — Uji dari HP dengan label asli
-Buka `https://<fqdn>/ocr` di HP → **Ambil / pilih foto** → foto tabel Informasi Nilai Gizi.
+Buka `https://<fqdn>/ocr` di HP → **Login Google** → **Ambil / pilih foto** → foto tabel Informasi Nilai Gizi.
+Tombol foto baru muncul setelah login, karena `POST /ocr` wajib membawa ID token Google (spec bagian 2: OCR hanya untuk
+pengguna yang sudah login). Token hanya disimpan di memori halaman; menutup atau memuat ulang halaman berarti login lagi.
 Halaman menampilkan 3 angka, waktu proses, dan (di "Teks mentah") semua teks yang terbaca.
 Tombol **Salin laporan** (muncul setelah setiap percobaan, berhasil maupun gagal) menyalin versi, browser, info file, status,
 teks OCR, hasil parser, dan posisi baris sekali tekan. Tempel di laporan bug atau chat tim.
@@ -98,6 +100,8 @@ Untuk botol melengkung, coba juga foto ulang setelah memutar botol supaya tabel 
 
 Kalau gagal:
 - `HTTP 503 ... belum diset` → Langkah 4 belum masuk; cek `/health`.
+- Halaman menulis "Sesi login habis atau ditolak" (HTTP 401) → masa berlaku token habis; tekan tombol login lagi, lalu pilih foto lagi.
+  Kalau tetap 401 tepat setelah login, cek `client_id_set` di `/health` dan log server (alasan penolakan token dicatat di sana).
 - `HTTP 502 Azure Vision menolak (401)` → kunci salah; ulangi `$key = ...` dan `secret set`, lalu `update` lagi.
 - `HTTP 502 ... (429)` → lebih dari 20 foto/menit (batas F0); tunggu sebentar.
 - Angka "tidak terbaca" padahal ada di "Teks mentah" → OCR-nya berhasil, parser-nya yang perlu diperbaiki.
@@ -207,8 +211,10 @@ Kalau jendela PowerShell sudah ditutup, cari namanya dulu: `az cognitiveservices
 Menghapus seluruh `rg-haigulaku` (Langkah 7 spike server) juga ikut menghapus resource ini, termasuk storage sampel.
 
 ## Catatan untuk aplikasi akhir
-- Di aplikasi, endpoint `/ocr` harus **wajib login** (requirements: OCR hanya untuk pengguna yang login).
-  Di spike sengaja dibuka supaya cepat diuji. Tanpa login, siapa pun bisa menghabiskan jatah 5.000/bulan.
+- Endpoint `/ocr` sudah **wajib login** (spec bagian 2: OCR hanya untuk pengguna yang login): tanpa header
+  `Authorization: Bearer <ID token Google>` yang sah, server membalas 401 sebelum gambar dikirim ke Azure.
+  Aplikasi Android sudah mengirim header ini dan menangani 401. Catatan: token Google sah dari akun Google mana pun
+  diterima, karena login dasar (nama, email, profil) tidak dibatasi daftar penguji di mode Testing OAuth.
 - Aplikasi Android cukup memotret, memperkecil foto (±2000 px, JPEG), lalu `POST` byte gambar ke `/ocr`.
   Semua logika OCR dan parser tetap di server (Python), jadi bisa diuji dengan pytest.
 - Foto HEIC/HEIF (format default kamera sebagian HP, mis. Samsung dengan "Gambar efisiensi tinggi") tidak bisa dibuka
