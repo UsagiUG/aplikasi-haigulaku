@@ -212,3 +212,37 @@ def test_nilai_sama_di_letak_berbeda_boleh():
              L("Sajian per Kemasan", 0, 40, 260, 70), L("18", 300, 40, 340, 70)]
     g = parse(lines)
     assert g["takaran_saji"]["nilai"] == 18 and g["sajian_per_kemasan"]["nilai"] == 18
+
+
+def test_kata_kunci_salah_baca_sampai_2_huruf():
+    # Kata kunci dicocokkan dengan jarak edit, bukan harus persis.
+    lines = [L("Takaran Saj/Serving Size: 19.5 g", 0, 0, 500, 30),  # "Saji" kurang i (Roma 19,5 g)
+             L("Karbohldrat totaI 7 g", 0, 40, 500, 70),             # i terbaca l
+             L("Sajian Per kemasn", 0, 80, 300, 110), L("9", 400, 80, 430, 110)]
+    g = parse(lines)
+    assert g["takaran_saji"]["nilai"] == 19.5
+    assert g["karbohidrat_total"]["nilai"] == 7
+    assert g["sajian_per_kemasan"]["nilai"] == 9
+    assert parse([L("KARBO HIDRAT 5 g", 0, 0, 400, 30)])["karbohidrat_total"]["nilai"] == 5
+
+
+def test_salah_baca_lebih_dari_2_huruf_ditolak():
+    # "krbhdrt" salah 4 huruf dari "karbohidrat": jangan ditebak.
+    assert "karbohidrat_total" not in parse([L("krbhdrt total 7 g", 0, 0, 400, 30)])
+
+
+def test_kata_kunci_harus_utuh_kalau_ada_salah_baca():
+    # "Servings pe(r Container)" hanya salah 2 dari "serving size", tetapi berhenti di tengah kata.
+    # Tanpa syarat kata utuh, takaran saji ikut mengambil angka di baris sajian.
+    lines = [L("Servings per Container 3 g", 0, 0, 500, 30)]
+    assert "takaran_saji" not in parse(lines)
+
+
+def test_label_chocolatos_rich_per_terbaca_der():
+    # Sampel server 2026-11-29 (paragraf): "per" terbaca "Der"; dulu sajian tidak terbaca.
+    teks = ["Pag. 1 Sajian Der kemasan JUMLAH PER SAJIAN Energi Total 80 kkal,",
+            "Yrans do, Kolesterol 0mo (0% AKB), Lemak Jenuh 2g (11% AKG), Protein 1g (1% AKG), Karbene",
+            "(0) Gula Sg, Garam (Natrium) 15mg (1% AKG)."]
+    g = parse([L(t, 0, i * 40, 900, i * 40 + 30) for i, t in enumerate(teks)])
+    assert g["sajian_per_kemasan"]["nilai"] == 1
+    assert "karbohidrat_total" not in g  # "Karbene" tanpa angka: tetap tidak ditebak
