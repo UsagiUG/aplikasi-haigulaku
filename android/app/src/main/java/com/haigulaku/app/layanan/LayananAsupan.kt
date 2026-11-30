@@ -7,8 +7,16 @@ import com.haigulaku.app.data.PenyimpananLokal
 import com.haigulaku.app.data.SumberInput
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
+
+/** Zona waktu HP saat ini dalam bentuk "+07:00" (K-23). UTC ditulis "+00:00", bukan "Z". */
+fun zonaWaktuSekarang(): String {
+    val offset = ZoneId.systemDefault().rules.getOffset(Instant.now())
+    return if (offset.totalSeconds == 0) "+00:00" else offset.id.take(6)
+}
 
 data class RingkasanHarian(
     val tanggal: LocalDate,
@@ -30,6 +38,7 @@ class LayananAsupan(
     private val sinkronisasi: LayananSinkronisasi,
     private val jam: () -> Long = System::currentTimeMillis,
     private val hariIni: () -> LocalDate = LocalDate::now,
+    private val zonaWaktu: () -> String = ::zonaWaktuSekarang,
 ) {
 
     suspend fun catatAsupan(namaMakanan: String?, karbohidratG: Double, sumber: SumberInput) {
@@ -44,6 +53,7 @@ class LayananAsupan(
                 sumber = sumber,
                 dibuatPada = sekarang,
                 diubahPada = sekarang,
+                zonaWaktu = zonaWaktu(),
             )
         )
         sinkronisasi.kirimPerubahan()

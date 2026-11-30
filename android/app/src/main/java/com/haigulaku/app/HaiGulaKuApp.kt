@@ -6,8 +6,14 @@ import com.haigulaku.app.layanan.LayananAkun
 import com.haigulaku.app.layanan.LayananAsupan
 import com.haigulaku.app.layanan.LayananMenu
 import com.haigulaku.app.layanan.LayananProduk
+import com.haigulaku.app.layanan.KlienHttpSinkronisasi
 import com.haigulaku.app.layanan.LayananSinkronisasi
+import com.haigulaku.app.layanan.Sesi
 import com.haigulaku.app.layanan.SinkronisasiBelumAktif
+import com.haigulaku.app.layanan.SinkronisasiServer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /** Tempat membuat layanan satu kali untuk seluruh aplikasi. */
 class HaiGulaKuApp : Application() {
@@ -29,7 +35,19 @@ class HaiGulaKuApp : Application() {
     override fun onCreate() {
         super.onCreate()
         val db = DatabaseHaiGulaKu.buat(this)
-        layananSinkronisasi = SinkronisasiBelumAktif()
+        // Alamat server sinkronisasi (gradle.properties haigulaku.syncUrl; kosong = sama dengan serverUrl).
+        val alamatSync = BuildConfig.SYNC_URL.ifBlank { BuildConfig.SERVER_URL }
+        layananSinkronisasi = if (alamatSync.isBlank()) SinkronisasiBelumAktif() else SinkronisasiServer(
+            penyimpanan = db.penyimpananLokal(),
+            klien = KlienHttpSinkronisasi(alamatSync),
+            ambilSesi = {
+                val akun = layananAkun.akun.value
+                val token = if (akun != null) layananAkun.ambilToken() else null
+                if (akun != null && token != null) Sesi(akun.sub, token) else null
+            },
+            // Berjalan selama proses aplikasi hidup; tidak dibatalkan saat layar berganti.
+            cakupan = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        )
         layananAsupan = LayananAsupan(db.penyimpananLokal(), layananSinkronisasi)
     }
 }

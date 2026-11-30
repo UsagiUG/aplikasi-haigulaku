@@ -19,6 +19,9 @@ enum class SumberInput(val label: String) {
  * - [dihapusPada]: terisi bila entri dihapus. Entri tidak benar-benar dibuang,
  *   supaya penghapusan bisa dikirim ke server dan tidak muncul kembali.
  * - [tersinkron]: false bila ada perubahan yang belum terkirim ke server.
+ * - [zonaWaktu]: zona waktu HP saat entri dicatat (mis. "+07:00"), dikirim ke server supaya
+ *   server bisa menghitung [tanggal] dari waktu terkoreksi (K-23). Null untuk entri yang dicatat
+ *   sebelum versi database 3, dan untuk entri dari HP lain (tidak pernah dikirim dari HP ini).
  */
 @Entity(tableName = "catatan_asupan")
 data class CatatanAsupan(
@@ -32,4 +35,5 @@ data class CatatanAsupan(
     val diubahPada: Long,
     val dihapusPada: Long? = null,
     val tersinkron: Boolean = false,
+    val zonaWaktu: String? = null,
 )

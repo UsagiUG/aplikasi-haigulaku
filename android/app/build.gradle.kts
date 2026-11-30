@@ -23,6 +23,9 @@ android {
         // Alamat server (spike-ocr di Azure). Diisi di gradle.properties: haigulaku.serverUrl=https://...
         val server = providers.gradleProperty("haigulaku.serverUrl").getOrElse("")
         buildConfigField("String", "SERVER_URL", "\"$server\"")
+        // Alamat server sinkronisasi (spike-sync). Kosong = sama dengan serverUrl (setelah server digabung).
+        val serverSync = providers.gradleProperty("haigulaku.syncUrl").getOrElse("")
+        buildConfigField("String", "SYNC_URL", "\"$serverSync\"")
         // Versi build yang tampil di dashboard: hash commit terakhir yang mengubah folder android (+ "*" bila ada perubahan
         // yang belum di-commit) dan jam build. "dev" bila git tidak tersedia.
         buildConfigField("String", "GIT_HASH", "\"${versiGit()}\"")

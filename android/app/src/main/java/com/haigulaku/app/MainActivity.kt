@@ -44,7 +44,7 @@ class MainActivity : ComponentActivity() {
                     LayarLogin(
                         akunLayanan,
                         // Pulihkan data setelah login (K-20: periksa perubahan dari awal).
-                        berhasil = { app.layananSinkronisasi.periksaPerubahan() },
+                        berhasil = { app.layananSinkronisasi.periksaPerubahan(dariAwal = true) },
                         lewatiUji = if (BuildConfig.DEBUG && !akunLayanan.siap) ({ dilewati = true }) else null,
                     )
                     return@TemaHaiGulaKu
