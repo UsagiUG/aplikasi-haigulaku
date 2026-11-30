@@ -2,7 +2,15 @@ Berkas ini berisi tiga bagian: `todo`, `software requirements`, dan `decisions`.
 
 - `todo`: yang perlu dikerjakan
 - `software requirements`: kebutuhan dan perilaku. 
-- `decisions`: keputusan beserta alasan dan opsi yang ditolak. Perbaikan redaksi (salah ketik, kalimat yang membingungkan, tambahan penjelas) boleh langsung diedit asal maknanya tetap. Kalau isi keputusan berubah, tulis sebagai K baru, lalu beri K lama status DIGANTIKAN beserta nomor K penggantinya.
+- `decisions`: berisi keputusan yang sudah diambil dan hal yang belum diputuskan (status TERBUKA). Untuk setiap keputusan, juga dicatat alasannya dan opsi keputusan lain yang ditolak.
+  - Perbaikan kecil boleh langsung dilakukan tanpa K baru, asal maknanya tidak berubah. Contohnya membetulkan salah ketik, memperjelas kalimat yang membingungkan, atau menambah penjelasan.
+  - Jika isi keputusan berubah, jangan tulis ulang K lama. Tulis K baru yang menyebut dengan tepat bagian K lama yang digantikannya, lalu beri tanda pada bagian K lama itu. Biarkan teks K lama supaya riwayatnya tetap terbaca. Bagian yang tidak diberi tanda masih berlaku.
+  - Tanda di K lama ada tiga, dan ditulis di awal butir atau paragraf yang terkena:
+    - `[DIGANTIKAN → K-23]`: seluruh bagian ini diganti K-23.
+    - `[SEBAGIAN DIGANTIKAN → K-23: "frasa yang diganti"]`: hanya frasa itu yang diganti, sisanya masih berlaku.
+    - `[USANG (2026-12-01): alasan]`: bagian ini tidak berlaku lagi dan tidak ada penggantinya, misalnya karena komponennya sudah dihapus.
+  - Jangan beri tanda pada Alasan dan Ditolak, karena isinya tetap benar sebagai riwayat.
+  - Jangan pecah paragraf K lama menjadi poin, karena maknanya bisa bergeser. Tulis keputusan baru sebagai poin supaya mudah diberi tanda per butir.
 
 # todo
 
@@ -30,6 +38,10 @@ Berkas ini berisi tiga bagian: `todo`, `software requirements`, dan `decisions`.
   - [x] Cakupan Android: periksa setelah login dan saat aplikasi dibuka, tanpa WorkManager (K-21)
   - [ ] Diagram diperbarui sekaligus dalam satu perubahan: sequence dan activity Sinkronisasi (pemicu: login dan aplikasi dibuka, tanpa timer), sequence Login (pemulihan memakai mekanisme yang sama), class (operasi baru di K-20), component (tanpa WorkManager), catatan Sinkronkan Data di use case
   - [ ] Aplikasi: gabungkan perubahan dari server tanpa menimpa perubahan yang belum terkirim (aturan gabung di K-20)
+- [ ] Koreksi jam HP dengan metode Airship (K-23)
+  - [x] Server: koreksi waktu, cek id entri, tanggal dari zona waktu, beserta test (branch spike-sync)
+  - [x] Aplikasi: kirim `dikirim_pada` dan zona waktu, aturan gabung 4 dan 5 tanpa membandingkan jam, tarik ulang dari awal saat `diabaikan` (branch android)
+  - [ ] Uji di HP dengan server yang sudah diperbarui
 - [ ] OCR dengan bingkai panduan dan saran dari server (K-22)
   - [ ] Diagram: activity OCR dan sequence barcode-OCR menampilkan bingkai panduan dan saran saat karbohidrat tidak terbaca
   - [ ] Server: saran perbaikan foto di hasil OCR, beserta test
@@ -159,7 +171,15 @@ Pekerjaan lanjutan (future work): sinkronisasi otomatis saat aplikasi tidak dibu
 
 # decisions
 
-Status: FINAL = sudah diputuskan. TERBUKA = belum diputuskan.
+Status:
+- FINAL: sudah diputuskan.
+- TERBUKA: belum diputuskan.
+- SEBAGIAN DIGANTIKAN: sebagian isi diganti K lain. Lihat tanda di butir atau paragrafnya.
+- SEBAGIAN USANG: sebagian isi tidak berlaku lagi dan tidak ada penggantinya. Lihat tanda di butir atau paragrafnya.
+- DIGANTIKAN oleh K-xx: seluruh isi diganti K-xx.
+- USANG: seluruh isi tidak berlaku lagi dan tidak ada penggantinya.
+
+Status boleh campuran, misalnya "SEBAGIAN DIGANTIKAN, SEBAGIAN USANG".
 
 ## K-01 Batas detail diagram
 - Status: FINAL
@@ -221,9 +241,8 @@ Status: FINAL = sudah diputuskan. TERBUKA = belum diputuskan.
 - Catatan: apakah nama makanan kosong atau "unknown" saat nilai disalin adalah keputusan implementasi, tidak ditentukan.
 
 ## K-12 Gaya sequence diagram
-- Status: FINAL
-- Keputusan: level layanan, tanpa antarmuka pengguna. Partisipan memakai nama kelas, dengan "(aplikasi)" atau "(server)" untuk nama ganda. Pesan berupa kata kerja, bukan nama metode atau endpoint. Cabang hanya untuk kondisi yang mengubah partisipan atau urutan, sehingga pembatalan hapus tidak digambar di sequence.
-- Catatan: butir "pesan berupa kata kerja, bukan nama metode atau endpoint" DIGANTIKAN oleh K-18. Butir lain tetap berlaku.
+- Status: SEBAGIAN DIGANTIKAN
+- [SEBAGIAN DIGANTIKAN → K-18: "Pesan berupa kata kerja, bukan nama metode atau endpoint."] Keputusan: level layanan, tanpa antarmuka pengguna. Partisipan memakai nama kelas, dengan "(aplikasi)" atau "(server)" untuk nama ganda. Pesan berupa kata kerja, bukan nama metode atau endpoint. Cabang hanya untuk kondisi yang mengubah partisipan atau urutan, sehingga pembatalan hapus tidak digambar di sequence.
 
 ## K-13 Server dan Google
 - Status: TERBUKA
@@ -248,6 +267,7 @@ Status: FINAL = sudah diputuskan. TERBUKA = belum diputuskan.
 ## K-17 Konsistensi hingga detail terkecil
 - Status: FINAL
 - Keputusan: semua diagram konsisten satu sama lain hingga detail terkecil (nama, atribut, operasi, hubungan, kondisi, penempatan).
+- Menggantikan K-03.
 - Alasan: pekerjaan lanjutan mengarah ke implementasi, sehingga diagram menjadi dasar kode.
 - Ditolak: K-03 (hanya keberadaan kelas).
 - Konsekuensi: pesan di sequence berpadanan dengan operasi di class penerima, termasuk namanya (diputuskan di K-18).
@@ -255,6 +275,7 @@ Status: FINAL = sudah diputuskan. TERBUKA = belum diputuskan.
 ## K-18 Pesan sequence memakai nama operasi class
 - Status: FINAL
 - Keputusan: setiap pesan antar kelas di sequence memakai nama operasi publik di kelas penerima.
+- Menggantikan bagian K-12: "Pesan berupa kata kerja, bukan nama metode atau endpoint."
 - Aturan turunan:
   - Sequence hanya menampilkan operasi yang dipanggil lintas kelas. Langkah internal ditulis sebagai pesan ke diri sendiri atau catatan, dan tidak perlu operasi publik sendiri.
   - Pesan dari dan ke Pengguna tetap kata biasa karena Pengguna bukan kelas. Pesan balasan menyatakan hasil, bukan operasi.
@@ -272,9 +293,8 @@ Status: FINAL = sudah diputuskan. TERBUKA = belum diputuskan.
 - Catatan: aturan "data paling baru dipakai" dijaga di LayananSinkronisasi. Operasi tulis untuk pemulihan di PenyimpananLokal belum ada di class diagram dan ditambahkan saat class diagram diperbarui.
 
 ## K-20 Cek berkala: menerima perubahan dari perangkat lain
-- Status: FINAL (2026-11-28)
-- Catatan: pemicu "berkala saat ada internet" (tugas berkala Android/WorkManager) DIGANTIKAN oleh K-21. Butir lain tetap berlaku.
-- Keputusan: sinkronisasi menjadi dua arah. Selain mengirim, aplikasi menarik perubahan dari server: setelah login (dari awal, inilah Pulihkan Data), setiap kali aplikasi dibuka, dan berkala saat ada internet. Menggantikan K-06. Notifikasi dorong dari server tetap future work (bagian 7).
+- Status: SEBAGIAN DIGANTIKAN (2026-11-30)
+- [SEBAGIAN DIGANTIKAN → K-21: "dan berkala saat ada internet"] Keputusan: sinkronisasi menjadi dua arah. Selain mengirim, aplikasi menarik perubahan dari server: setelah login (dari awal, inilah Pulihkan Data), setiap kali aplikasi dibuka, dan berkala saat ada internet. Menggantikan K-06. Notifikasi dorong dari server tetap future work (bagian 7).
 - Alasan: data di dua perangkat bisa berbeda sampai instal ulang, dan entri yang dihapus di HP lain tetap tampil di HP ini (temuan review spike-sync). Mekanisme tarik cukup murah karena server dan login sudah jalan.
 - Ditolak: notifikasi dorong (butuh layanan tambahan dan waktu); memulihkan semua data setiap aplikasi dibuka (boros dan lambat bila data banyak); penanda berdasarkan jam HP (jam HP bisa salah, entri bisa terlewat).
 - Konsekuensi: balasan khusus `terhapus_di_server` tidak diperlukan, karena versi yang menang datang lewat cek berkala. Pemulihan setiap aplikasi dibuka tidak diperlukan. K-19 tetap berlaku: perubahan yang diterima ditulis langsung ke PenyimpananLokal oleh LayananSinkronisasi (aplikasi), tidak lewat LayananAsupan.
@@ -318,7 +338,7 @@ Pembagian halaman:
 - `GET /sync/pulihkan` boleh dihapus: pemulihan sama dengan `sejak=0` sampai `masih_ada: false`.
 
 Kapan aplikasi memeriksa:
-- Setelah login (dari awal), setiap aplikasi dibuka atau kembali ke depan, dan tugas berkala Android (WorkManager) dengan syarat ada internet. Selang tugas berkala minimal 15 menit (batas bawah Android); Android bisa menundanya lebih lama untuk hemat baterai.
+- [SEBAGIAN DIGANTIKAN → K-21: "dan tugas berkala Android (WorkManager)" serta kalimat tentang selang tugas berkala] Setelah login (dari awal), setiap aplikasi dibuka atau kembali ke depan, dan tugas berkala Android (WorkManager) dengan syarat ada internet. Selang tugas berkala minimal 15 menit (batas bawah Android); Android bisa menundanya lebih lama untuk hemat baterai.
 - Setiap pemeriksaan: kirim antrean yang belum terkirim dulu, baru tarik perubahan. Kegagalan tidak ditampilkan ke pengguna dan dicoba lagi pada pemeriksaan berikutnya (bagian 4).
 - Hanya satu pemeriksaan berjalan pada satu waktu; pemicu yang datang saat pemeriksaan berjalan diabaikan.
 
@@ -326,10 +346,10 @@ Aturan gabung di aplikasi (per entri, berdasarkan `id`):
 1. Entri dari server terhapus: hapus juga di HP (tandai terhapus), apa pun keadaan lokalnya. Penghapusan final.
 2. Entri lokal sudah terhapus: tetap terhapus, entri dari server diabaikan.
 3. Entri belum ada di HP: simpan apa adanya, tandai sudah tersinkron.
-4. Entri lokal punya perubahan yang belum terkirim: pertahankan versi lokal bila `diubah_pada` lokal lebih baru; versi lokal akan dikirim dan server memutuskan. Selain itu pakai versi server.
-5. Selain itu: pakai versi server bila `diubah_pada`-nya lebih baru, dan tandai tersinkron.
+4. [DIGANTIKAN → K-23] Entri lokal punya perubahan yang belum terkirim: pertahankan versi lokal bila `diubah_pada` lokal lebih baru; versi lokal akan dikirim dan server memutuskan. Selain itu pakai versi server.
+5. [DIGANTIKAN → K-23] Selain itu: pakai versi server bila `diubah_pada`-nya lebih baru, dan tandai tersinkron.
 - Pengaturan: aturan 4 dan 5 yang sama.
-- Perubahan milik HP ini sendiri juga kembali lewat cek berkala; aturan di atas membuatnya tidak mengubah apa-apa.
+- [SEBAGIAN DIGANTIKAN → K-23: "aturan di atas membuatnya tidak mengubah apa-apa"] Perubahan milik HP ini sendiri juga kembali lewat cek berkala; aturan di atas membuatnya tidak mengubah apa-apa.
 - Setelah perubahan diterapkan, total harian, dashboard, dan peringatan dihitung ulang dari penyimpanan lokal.
 
 Test minimal di server: halaman pertama dari 0, pembagian halaman dengan `masih_ada`, penanda tidak berubah bila tidak ada perubahan, entri terhapus ikut tanpa isi, pengaturan hanya muncul bila berubah, versi lama yang diabaikan tidak menaikkan nomor urut, akun A tidak melihat perubahan akun B, `sejak` terlalu besar 409, `sejak` dan `batas` tidak sah 422, token tidak sah 401.
@@ -346,3 +366,42 @@ Test minimal di server: halaman pertama dari 0, pembagian halaman dengan `masih_
 - Keputusan: (1) layar kamera scan label gizi menampilkan bingkai panduan statis dan petunjuk agar tabel Informasi Nilai Gizi memenuhi bingkai; OCR dirancang untuk foto seperti itu. (2) Bila karbohidrat tidak terbaca, server menyertakan saran perbaikan foto (misalnya "dekatkan kamera") yang ditentukan dari posisi dan ukuran teks yang terbaca; aplikasi menampilkannya bersama pesan gagal, dan pengguna dapat mengulang foto.
 - Alasan: pada uji spike OCR, kegagalan membaca karbohidrat terjadi pada foto yang tabelnya kecil di dalam foto (angka kecil tidak terbaca oleh OCR), bukan karena parser. Aplikasi tidak dapat menilai foto sebelum dikirim karena OCR tidak berjalan di perangkat (bagian 2), jadi petunjuk diberikan di awal (bingkai) dan sesudah OCR (saran dari server).
 - Ditolak: mendeteksi tabel langsung di kamera sebelum memotret (butuh pengenalan teks di perangkat, bertentangan dengan bagian 2); hanya menulis syarat foto tanpa bantuan di aplikasi (pengguna, termasuk lansia, tidak tahu kenapa gagal).
+
+## K-23 Koreksi jam HP dengan metode Airship
+- Status: FINAL (2026-11-30)
+- Keputusan:
+  - Aplikasi mengirim `dikirim_pada`, yaitu jam HP saat mengirim, di setiap kiriman entri dan batas harian. Server menghitung waktu terkoreksi = jam server saat menerima − (`dikirim_pada` − `diubah_pada`). Hasilnya tidak boleh melewati jam server. `dihapus_pada` dikoreksi dengan cara yang sama. Server menyimpan dan mengirim waktu terkoreksi, bukan jam HP.
+  - Server tidak menolak kiriman karena jam HP. Penolakan waktu yang lebih dari 5 menit di depan jam server dihapus.
+  - Entri: server memeriksa `id` dulu, karena entri tidak bisa diubah di aplikasi.
+    - `id` belum ada: entri disimpan dengan waktu terkoreksi.
+    - `id` sudah ada dan kiriman berupa penghapusan: penghapusan menang.
+    - `id` sudah ada dan kiriman bukan penghapusan: kiriman dianggap kiriman ulang. Server membalas `diterima` tanpa membandingkan waktu, dan tidak ada yang berubah.
+  - Batas harian: tetap satu baris per akun. Waktu terkoreksi yang paling akhir menang. Tidak ada penanganan khusus untuk kiriman ulang.
+  - `tanggal` entri: aplikasi mengirim zona waktu HP saat entri dicatat (`zona_waktu`, misalnya `+07:00`). Bila koreksinya lebih dari 5 menit, server menghitung `tanggal` dari waktu terkoreksi dalam zona itu. Bila tidak, `tanggal` dari HP dipakai, supaya entri yang dicatat menjelang tengah malam tidak pindah hari hanya karena jeda jaringan.
+  - Aturan gabung 4 dan 5 di aplikasi tidak membandingkan jam. Perubahan lokal yang belum terkirim selalu dipertahankan, dan server yang memutuskan saat perubahan itu dikirim. Selain itu, versi server selalu dipakai. Berlaku juga untuk pengaturan. Menggantikan aturan gabung 4 dan 5 di K-20.
+  - Untuk entri dari server, termasuk entri milik HP ini sendiri, aplikasi memakai `tanggal` dan waktu dibuat dari server. Waktu dibuat diambil dari `diubah_pada` terkoreksi, karena entri tidak bisa diubah.
+  - Bila server membalas `diabaikan`, aplikasi menandai data itu terkirim, lalu menarik ulang perubahan dari awal (penanda `0`).
+  - Aplikasi tidak menampilkan peringatan jam HP. Data dipakai apa adanya.
+- Alasan:
+  - Aturan "data paling baru dipakai" di K-20 membandingkan jam HP, padahal jam HP bisa salah. Jam yang maju membuat kiriman ditolak dan tertahan di antrean. Jam yang mundur membuat perubahan batas kalah tanpa terlihat oleh pengguna.
+  - Metode Airship memakai selisih waktu kirim dan waktu kejadian yang diukur dengan jam HP yang sama, sehingga salah jam HP saling meniadakan [1]. Di Android, waktu kirim lebih akhir dari waktu kejadian pada 99,998% kasus, dan bila tidak, Airship memakai waktu tiba di server [1]. Jam HP yang salah memang jarang: sekitar 2% HP meleset 3 menit atau lebih, terbagi rata antara terlalu cepat dan terlalu lambat [1].
+  - Aturan gabung di aplikasi tidak membandingkan jam, karena jam HP dan waktu terkoreksi server bukan ukuran yang sama.
+  - Setelah `diabaikan`, aplikasi menarik dari awal karena versi pemenang di server bisa bernomor urut lebih kecil dari penanda HP. Versi itu tidak akan datang bila penarikan dilanjutkan dari penanda.
+  - `tanggal` entri dihitung server karena hanya server yang tahu waktu terkoreksi. Zona waktu dikirim HP karena server tidak tahu zona pengguna.
+- Ditolak: urutan tiba di server (perubahan offline yang lama bisa menimpa perubahan yang lebih baru); tetap memakai jam HP dan menolak waktu lebih dari 5 menit di depan jam server (kiriman dari HP berjam maju tertahan, dan perubahan dari HP berjam mundur kalah); memakai `elapsedRealtime` Android untuk menutup kelemahan jam yang dibetulkan di antara kejadian dan pengiriman; peringatan jam HP ke pengguna.
+- Konsekuensi dan keterbatasan:
+  - Bila jam HP berubah di antara kejadian dan pengiriman, waktu terkoreksi ikut salah sebesar perubahan itu. Contohnya, jam HP ter-reset ke tahun 2000 saat baterai habis, perubahan dibuat offline, lalu jam dibetulkan jaringan sebelum perubahan terkirim. Perubahan itu tercatat di server bertanggal tahun 2000. Entri tetap tersimpan, tetapi perubahan batas bisa kalah. Ini diterima sebagai konsekuensi.
+  - Bila jam HP salah sampai bertahun-tahun, koneksi HTTPS gagal karena sertifikat server dianggap tidak berlaku. HP tidak bisa sinkron sampai jamnya dibetulkan, lalu keterbatasan di atas berlaku.
+  - Koreksi 5 menit atau kurang tidak mengubah `tanggal`. Entri yang dicatat beberapa menit sebelum atau sesudah tengah malam dengan jam HP yang sedikit meleset bisa tercatat di hari sebelahnya.
+  - Kiriman ulang batas harian (misalnya karena balasan server hilang) menghasilkan waktu terkoreksi yang sedikit bergeser. Bila server membalas `diabaikan`, aplikasi menarik ulang dari awal tanpa perlu. Akibatnya hanya kerja tambahan.
+  - Entri yang baru dicatat memakai `tanggal` dari HP sampai cek berkala berikutnya membawa `tanggal` dari server.
+  - Balasan `diabaikan` untuk entri tidak pernah terjadi lagi. Bentuk balasan tetap sama supaya kontrak K-20 tidak berubah.
+
+### Kontrak teknis (untuk kode server dan aplikasi)
+- `POST /sync/entri`: setiap entri ditambah `dikirim_pada` (waktu dengan zona, seperti `diubah_pada`) dan `zona_waktu` (`+HH:MM` atau `-HH:MM`, antara −12:00 dan +14:00). Keduanya wajib; tanpa keduanya server membalas 422. Balasan tetap `{"diterima": [...], "diabaikan": [...]}`.
+- `PUT /sync/pengaturan`: ditambah `dikirim_pada` (wajib). Balasan tetap `{"status": "diterima" | "diabaikan"}`.
+- `GET /sync/perubahan`: bentuk balasan tidak berubah. `diubah_pada`, `dihapus_pada`, dan `tanggal` berisi hasil koreksi server.
+- Entri yang dicatat sebelum aplikasi menyimpan zona waktu dikirim dengan zona waktu HP saat dikirim.
+
+Sumber:
+1. Airship, "Devices and Timestamps": https://www.airship.com/blog/devices-and-timestamps-seriously-though-wtf/
