@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "30804159252",
+    "project_id": "haigulaku",
+    "storage_bucket": "haigulaku.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:30804159252:android:06ba9cc9a8a18ea8d7f001",
+        "android_client_info": {
+          "package_name": "com.haigulaku.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "30804159252-3g2evr7f43mu1fk8mv54na3bag7008g0.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBATtRTeSHdwY6V8K4H_KkpppLpBDQQg9w"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "30804159252-3g2evr7f43mu1fk8mv54na3bag7008g0.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
