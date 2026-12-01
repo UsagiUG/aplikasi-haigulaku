@@ -1,55 +1,47 @@
 @startuml
 skinparam dpi 150
 skinparam shadowing false
-title seq Sinkronisasi (kirim ke server)
+title seq Sinkronisasi (lewat Firebase)
 
 participant LayananAsupan
-participant "LayananSinkronisasi\n(aplikasi)" as SinkApp
-participant PenyimpananLokal
-participant "LayananAkun\n(aplikasi)" as LayananAkun
-participant "LayananSinkronisasi\n(server)" as SinkSrv
-participant PenyimpananServer
+participant "PenyimpananLokal\n(perangkat ini)" as PL
+participant Firebase
+participant "PenyimpananLokal\n(perangkat lain)" as PLLain
 
-LayananAsupan ->> SinkApp: sinkronkan()
-note right of LayananAsupan
-  Dipicu setelah catat asupan, hapus entri,
-  atau atur batas. Pemanggil tidak menunggu.
+PLLain -> Firebase: dengarkanPerubahan()
+note right of PLLain
+  Sejak aplikasi di perangkat lain dibuka
+  dan pengguna sudah login.
 end note
 
-SinkApp -> PenyimpananLokal: ambilEntriBelumTercadangkan()
-SinkApp -> PenyimpananLokal: ambilPengaturan()
-PenyimpananLokal --> SinkApp: entri (termasuk yang dihapus)\ndan pengaturan
+LayananAsupan -> PL: simpanEntri()
+note right of LayananAsupan
+  Atau hapusEntri() / simpanPengaturan(),
+  setelah catat asupan, hapus entri,
+  atau atur batas.
+end note
+PL --> LayananAsupan: tersimpan di perangkat
+note left of PL
+  LayananAsupan tidak menunggu
+  balasan cloud.
+end note
 
-alt tidak ada yang belum tercadangkan
-  SinkApp -> SinkApp: selesai
-else ada yang belum tercadangkan
-  alt tidak ada internet
-    SinkApp -> SinkApp: tunda, coba lagi nanti
-  else ada internet
-    SinkApp -> LayananAkun: perbaruiSesi()
-    LayananAkun --> SinkApp: sesi berlaku
-
-    opt ada entri belum tercadangkan
-      SinkApp -> SinkSrv: terimaEntri(akun, entri)
-      SinkSrv -> PenyimpananServer: simpanEntri(akun, entri)
-      note right of PenyimpananServer
-        Bila data sudah ada di server,
-        data yang lebih baru dipakai.
-      end note
+alt tidak ada internet
+  PL -> PL: tunda, kirim saat online
+else ada internet
+  PL ->> Firebase: simpanEntri()
+  note right of Firebase
+    Atau hapusEntri() / simpanPengaturan().
+    Hapus entri menghapus entri seluruhnya.
+    Untuk batas harian, perubahan yang
+    terakhir sampai di cloud dipakai.
+  end note
+  alt cloud menerima
+    opt aplikasi di perangkat lain terbuka dan online
+      Firebase -->> PLLain: perubahan (entri baru,\npenghapusan, atau batas)
     end
-
-    opt ada perubahan batas belum tercadangkan
-      SinkApp -> SinkSrv: terimaPengaturan(akun, pengaturan)
-      SinkSrv -> PenyimpananServer: simpanPengaturan(akun, pengaturan)
-    end
-
-    alt server menerima
-      SinkSrv --> SinkApp: diterima
-      SinkApp -> PenyimpananLokal: tandaiTercadangkan(entri, pengaturan)
-    else server gagal menerima
-      SinkSrv --> SinkApp: gagal
-      SinkApp -> SinkApp: coba lagi nanti
-    end
+  else cloud gagal menerima
+    PL -> PL: coba lagi otomatis
   end
 end
 @enduml

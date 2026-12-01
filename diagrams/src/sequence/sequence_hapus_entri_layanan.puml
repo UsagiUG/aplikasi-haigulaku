@@ -16,20 +16,25 @@ sequenceDiagram {
 
 actor "Pengguna" as U
 participant "LayananAsupan" as Asupan
-participant "LayananSinkronisasi\n(aplikasi)" as Sinkron
+participant "PenyimpananLokal" as PL
 
 U -> Asupan : Buka histori
+Asupan -> PL : ambilSemuaEntri()
+PL --> Asupan : Daftar entri
 Asupan --> U : Daftar entri (terbaru di atas)
 U -> Asupan : Pilih entri untuk dihapus
 Asupan --> U : Minta konfirmasi hapus
 U -> Asupan : Konfirmasi hapus
 
-Asupan -> Asupan : Hapus entri,\nperbarui total harian
-Asupan --> U : Total dan status batas diperbarui
-
-Asupan ->> Sinkron : Sinkronkan
-note right of Sinkron
-  Pemanggil tidak menunggu.
+Asupan -> PL : hapusEntri()
+PL --> Asupan : Terhapus di perangkat
+note right of PL
+  Entri dihapus seluruhnya,
+  tanpa tanda terhapus.
+  Tidak menunggu balasan cloud.
   Lihat sequence Sinkronisasi.
 end note
+Asupan -> Asupan : hitungTotalHarian()
+Asupan -> Asupan : melebihiBatas()
+Asupan --> U : Total dan status batas diperbarui
 @enduml

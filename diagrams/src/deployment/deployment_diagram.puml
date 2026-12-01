@@ -8,15 +8,12 @@ node "Perangkat Android" as HP {
   [LayananMenu]
   [LayananAsupan]
   [LayananAkun] as AkunApp
-  [LayananSinkronisasi] as SinkronApp
   [PenyimpananLokal]
 }
 
-node "Server" as Srv {
+node "Server OCR" as Srv {
   [LayananOCR]
   [LayananAkun] as AkunSvr
-  [LayananSinkronisasi] as SinkronSvr
-  [PenyimpananServer]
 }
 
 node "Layanan eksternal: Open Food Facts" as OFFNode {
@@ -27,7 +24,13 @@ node "Layanan eksternal: Google" as GNode {
   [Google] <<eksternal>> as G
 }
 
-HP -- Srv : pengenalan label,\nverifikasi akun,\nsinkronisasi data
+node "Layanan eksternal: Firebase" as FBNode {
+  [Firebase] <<eksternal>> as FB
+}
+
+HP -- Srv : pengenalan label
 HP -- OFFNode : data produk
 HP -- GNode : login
+HP -- FBNode : login,\npenyimpanan data pengguna
+Srv -- GNode : verifikasi login
 @enduml

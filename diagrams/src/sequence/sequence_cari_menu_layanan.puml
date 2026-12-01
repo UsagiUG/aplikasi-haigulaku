@@ -17,27 +17,31 @@ sequenceDiagram {
 actor "Pengguna" as U
 participant "LayananMenu" as Menu
 participant "LayananAsupan" as Asupan
-participant "LayananSinkronisasi\n(aplikasi)" as Sinkron
+participant "PenyimpananLokal" as PL
 
 note over Menu : Menu tersedia di perangkat,\ntanpa internet
 
 U -> Menu : Cari menu
+Menu -> PL : cariMenu()
+PL --> Menu : Daftar menu
 Menu --> U : Daftar hasil
 U -> Menu : Pilih satu menu
 Menu --> U : Tampilkan halaman detail menu
 U -> Menu : Jumlah + konfirmasi
 
-Menu -> Asupan : Catat asupan
-Asupan -> Asupan : Hitung karbohidrat,\nsimpan entri, perbarui total
+Menu -> Asupan : catatAsupan()
+Asupan -> Asupan : hitungKarbohidrat()
+Asupan -> PL : simpanEntri()
+PL --> Asupan : Tersimpan di perangkat
+note right of PL
+  Tidak menunggu balasan cloud.
+  Lihat sequence Sinkronisasi.
+end note
+Asupan -> Asupan : hitungTotalHarian()
 Asupan --> U : Total harian
 
+Asupan -> Asupan : melebihiBatas()
 opt total melebihi batas
     Asupan --> U : Peringatan
 end
-
-Asupan ->> Sinkron : Sinkronkan
-note right of Sinkron
-  Pemanggil tidak menunggu.
-  Lihat sequence Sinkronisasi.
-end note
 @enduml

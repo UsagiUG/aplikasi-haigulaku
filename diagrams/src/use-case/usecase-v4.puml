@@ -48,9 +48,17 @@ UC_Hapus .u.> UC_Histori : <<extend>>\n(pengguna memilih hapus)
 UC_Pulihkan .u.> UC_Login : <<extend>>\n(akun sudah punya data)
 
 note bottom of UC_Sinkron
-  Berjalan otomatis setelah pencatatan,
-  penghapusan, dan perubahan batas.
+  Berjalan otomatis, dua arah:
+  mengirim perubahan ke cloud setelah pencatatan,
+  penghapusan, dan perubahan batas; dan menerima
+  perubahan dari perangkat lain selama aplikasi terbuka.
   Tidak dipicu langsung oleh User.
+end note
+
+note top of UC_Pulihkan
+  Setelah login, data akun di cloud
+  terbaca ke perangkat (mekanisme sama
+  dengan menerima perubahan).
 end note
 
 note right of UC_Login

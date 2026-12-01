@@ -8,38 +8,39 @@ package "Aplikasi (Android)" {
   [LayananMenu]
   [LayananAsupan]
   [LayananAkun] as AkunApp
-  [LayananSinkronisasi] as SinkronApp
   [PenyimpananLokal]
 }
 
 package "Server" {
   [LayananOCR]
   [LayananAkun] as AkunSvr
-  [LayananSinkronisasi] as SinkronSvr
-  [PenyimpananServer]
 }
 
 [Open Food Facts] <<eksternal>> as OFF
 [Google] <<eksternal>> as G
+[Firebase] <<eksternal>> as FB
 
 ' Antarmuka hanya di batas antar perangkat
 interface "Data produk" as I_produk
 interface "Pengenalan label" as I_ocr
 interface "Login Google" as I_login
-interface "Verifikasi akun" as I_verif
-interface "Sinkronisasi data" as I_sinkron
+interface "Verifikasi login" as I_verif
+interface "Login Firebase" as I_fblogin
+interface "Data pengguna" as I_data
 
 OFF - I_produk
 LayananOCR - I_ocr
 G -up- I_login
-AkunSvr - I_verif
-SinkronSvr -up- I_sinkron
+G - I_verif
+FB - I_fblogin
+FB - I_data
 
 LayananProduk .left.> I_produk
 LayananProduk ..> I_ocr
 AkunApp ..> I_login
-AkunApp ..> I_verif
-SinkronApp ..> I_sinkron
+AkunApp ..> I_fblogin
+PenyimpananLokal ..> I_data
+AkunSvr ..> I_verif
 
 ' Ketergantungan di dalam aplikasi
 LayananProduk ..> LayananAsupan
@@ -47,13 +48,8 @@ LayananProduk ..> AkunApp
 LayananMenu ..> LayananAsupan
 LayananMenu ..> PenyimpananLokal
 LayananAsupan ..> PenyimpananLokal
-LayananAsupan ..> SinkronApp
-SinkronApp ..> PenyimpananLokal
-SinkronApp ..> AkunApp
+AkunApp ..> PenyimpananLokal
 
 ' Ketergantungan di dalam server
 LayananOCR ..> AkunSvr
-SinkronSvr ..> AkunSvr
-AkunSvr ..> PenyimpananServer
-SinkronSvr ..> PenyimpananServer
 @enduml
