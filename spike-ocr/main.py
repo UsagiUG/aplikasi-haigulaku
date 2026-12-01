@@ -77,6 +77,8 @@ _google_request = google_requests.Request(session=cachecontrol.CacheControl(requ
 
 
 # ---------- Verifikasi login Google (disalin dari spike-sync) ----------
+# Salinan kode ini (verifikasi_token_google, ambil_pemverifikasi, akun_saat_ini) ada di
+# spike-sync/main.py, branch spike-sync. Ubah keduanya dalam satu commit (K-24).
 def verifikasi_token_google(token: str) -> dict:
     """Cek tanda tangan, masa berlaku, issuer, audience == Client ID, dan email terverifikasi."""
     if not GOOGLE_CLIENT_ID:
