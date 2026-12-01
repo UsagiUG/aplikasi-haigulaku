@@ -52,11 +52,11 @@ Berkas ini berisi tiga bagian: `todo`, `software requirements`, dan `decisions`.
   - [ ] Deploy server sinkronisasi ke Azure, lalu isi `haigulaku.syncUrl`
   - [ ] Deployment diagram: dua node server
 - [ ] Sinkronisasi memakai Firebase Firestore (K-25)
-  - [ ] Firebase Console: Firebase di project Google Cloud yang sama dengan Client ID login, login Google di Authentication, Firestore di asia-southeast2, aplikasi Android dengan SHA-1, google-services.json, aturan keamanan
+  - [x] Firebase Console: Firebase di project Google Cloud yang sama dengan Client ID login, login Google di Authentication, Firestore di asia-southeast2, aplikasi Android dengan SHA-1, google-services.json, aturan keamanan
   - [x] Putuskan K-26 (pemeriksaan isi data di aturan keamanan): Opsi B
-  - [ ] Aplikasi: entri 0 sampai 1000 g boleh dicatat, termasuk produk 0 g dari scan (K-27)
-  - [ ] Aplikasi: login ke Firebase dengan token Google, PenyimpananLokal di atas Firestore, hapus Room dan kode sinkronisasi lama beserta test-nya (branch firestore)
-  - [ ] Aplikasi: saat layar scan barcode atau scan label gizi dibuka, panggil `GET /health` server OCR tanpa menunggu jawaban, supaya server sudah bangun saat foto dikirim
+  - [x] Aplikasi: entri 0 sampai 1000 g boleh dicatat, termasuk produk 0 g dari scan (K-27)
+  - [x] Aplikasi: login ke Firebase dengan token Google, PenyimpananLokal di atas Firestore, hapus Room dan kode sinkronisasi lama beserta test-nya (branch firestore)
+  - [x] Aplikasi: saat layar scan barcode atau scan label gizi dibuka, panggil `GET /health` server OCR tanpa menunggu jawaban, supaya server sudah bangun saat foto dikirim
   - [ ] Uji di HP: catat offline lalu online, lalu login dengan akun yang sama di HP kedua atau emulator (entri baru, hapus entri, batas harian)
   - [ ] Diagram diperbarui sekaligus dalam satu perubahan (daftar di K-25)
 - [ ] Sisipkan gambar diagram ke laporan
