@@ -31,26 +31,34 @@ Berkas ini berisi tiga bagian: `todo`, `software requirements`, dan `decisions`.
     - [ ] Sequence Login: pemicu pemulihan digambar dari luar diagram karena LayananAkun tidak bergantung pada LayananSinkronisasi; periksa terhadap class dan component
     - [ ] Sequence Sinkronisasi tidak memanggil LayananAkun (server) untuk memeriksa akses, padahal component menghubungkannya
   - [ ] Setelah perubahan, samakan deskripsi diagram dengan diagram terbaru
-- [ ] Cek berkala menjadi fitur (K-20). Urutan kerja:
+- [ ] Cek berkala menjadi fitur (K-20). Tidak dikerjakan lagi, digantikan K-25. Urutan kerja:
   - [x] Keputusan dan kontrak ditulis (K-20, bagian 4, 5, 7)
   - [x] Server: 3 perbaikan review (nama makanan boleh kosong, cache kunci Google, tolak diubah_pada lebih dari 5 menit di depan jam server)
   - [ ] Server: cek berkala beserta test (branch spike-sync)
   - [x] Cakupan Android: periksa setelah login dan saat aplikasi dibuka, tanpa WorkManager (K-21)
   - [ ] Diagram diperbarui sekaligus dalam satu perubahan: sequence dan activity Sinkronisasi (pemicu: login dan aplikasi dibuka, tanpa timer), sequence Login (pemulihan memakai mekanisme yang sama), class (operasi baru di K-20), component (tanpa WorkManager), catatan Sinkronkan Data di use case
   - [ ] Aplikasi: gabungkan perubahan dari server tanpa menimpa perubahan yang belum terkirim (aturan gabung di K-20)
-- [ ] Koreksi jam HP dengan metode Airship (K-23)
+- [ ] Koreksi jam HP dengan metode Airship (K-23). Tidak dikerjakan lagi, digantikan K-25.
   - [x] Server: koreksi waktu, cek id entri, tanggal dari zona waktu, beserta test (branch spike-sync)
   - [x] Aplikasi: kirim `dikirim_pada` dan zona waktu, aturan gabung 4 dan 5 tanpa membandingkan jam, tarik ulang dari awal saat `diabaikan` (branch android)
   - [ ] Uji di HP dengan server yang sudah diperbarui
 - [ ] OCR dengan bingkai panduan dan saran dari server (K-22)
   - [ ] Diagram: activity OCR dan sequence barcode-OCR menampilkan bingkai panduan dan saran saat karbohidrat tidak terbaca
   - [ ] Server: saran perbaikan foto di hasil OCR, beserta test
-- [ ] Server OCR dan server sinkronisasi terpisah (K-24)
+- [ ] Server OCR dan server sinkronisasi terpisah (K-24). Tidak dikerjakan lagi, digantikan K-25.
   - [ ] Aplikasi: build gagal bila `haigulaku.syncUrl` kosong, tanpa memakai `haigulaku.serverUrl` sebagai pengganti (branch android)
   - [ ] Server: komentar letak salinan kode login di kedua server, dan test token tidak sah dibalas 401 di kedua server
   - [ ] Server sinkronisasi: `versi` di `GET /health` dan daftar env var di PANDUAN.md (branch spike-sync)
   - [ ] Deploy server sinkronisasi ke Azure, lalu isi `haigulaku.syncUrl`
   - [ ] Deployment diagram: dua node server
+- [ ] Sinkronisasi memakai Firebase Firestore (K-25)
+  - [ ] Firebase Console: Firebase di project Google Cloud yang sama dengan Client ID login, login Google di Authentication, Firestore di asia-southeast2, aplikasi Android dengan SHA-1, google-services.json, aturan keamanan
+  - [x] Putuskan K-26 (pemeriksaan isi data di aturan keamanan): Opsi B
+  - [ ] Aplikasi: entri 0 sampai 1000 g boleh dicatat, termasuk produk 0 g dari scan (K-27)
+  - [ ] Aplikasi: login ke Firebase dengan token Google, PenyimpananLokal di atas Firestore, hapus Room dan kode sinkronisasi lama beserta test-nya (branch firestore)
+  - [ ] Aplikasi: saat layar scan barcode atau scan label gizi dibuka, panggil `GET /health` server OCR tanpa menunggu jawaban, supaya server sudah bangun saat foto dikirim
+  - [ ] Uji di HP: catat offline lalu online, lalu login dengan akun yang sama di HP kedua atau emulator (entri baru, hapus entri, batas harian)
+  - [ ] Diagram diperbarui sekaligus dalam satu perubahan (daftar di K-25)
 - [ ] Sisipkan gambar diagram ke laporan
 - [x] Sequence barcode, cari menu, login dan pemulihan, hapus entri, dan sinkronisasi memakai perantara sinkronisasi (K-04)
 - [x] Component dan deployment dibuat
@@ -69,9 +77,9 @@ Aplikasi Android untuk mencatat asupan karbohidrat total harian dan memberi peri
 - Gaya: client-server dengan **fat client**. Perhitungan, pencarian menu, histori, dan total harian dijalankan di aplikasi, sehingga tetap berfungsi tanpa internet.
 - Tiga bagian sistem:
   - **Aplikasi (client):** antarmuka, pencatatan, perhitungan, dan penyimpanan lokal.
-  - **Server:** pengenalan label gizi (OCR), akun, dan sinkronisasi data. Dijalankan sebagai dua server terpisah: server OCR dan server sinkronisasi (K-24).
-  - **Layanan eksternal:** Open Food Facts (OFF) untuk data produk (hanya baca), dan Google untuk login. Mesin OCR (server sendiri atau pihak ke-3) belum ditentukan.
-- OFF dipanggil langsung oleh aplikasi. OCR selalu lewat server dan tidak berjalan di perangkat. Fitur OCR dan sinkronisasi hanya dapat dipakai oleh pengguna yang sudah login.
+  - **Server:** pengenalan label gizi (OCR), termasuk pemeriksaan login untuk OCR (K-25).
+  - **Layanan eksternal:** Open Food Facts (OFF) untuk data produk (hanya baca), Google untuk akun, dan Firebase untuk login dan penyimpanan cloud data pengguna (K-25). Mesin OCR (server sendiri atau pihak ke-3) belum ditentukan.
+- OFF dipanggil langsung oleh aplikasi. OCR selalu lewat server dan tidak berjalan di perangkat. Fitur OCR dan sinkronisasi hanya dapat dipakai oleh pengguna yang sudah login. Sinkronisasi berjalan langsung antara aplikasi dan Firebase, tidak lewat server (K-25).
 
 ## 3. Data yang dikelola (tingkat konsep)
 - **Menu:** nama menu, kandungan karbohidrat, ukuran porsi, dan keterangan (misalnya asal daerah atau komposisi) yang ditampilkan di halaman detail. Tersedia di perangkat, hanya dibaca. Nilainya perkiraan.
@@ -79,7 +87,7 @@ Aplikasi Android untuk mencatat asupan karbohidrat total harian dan memberi peri
 - **DataGiziSementara:** nama produk (bila tersedia), kandungan karbohidrat, dan ukuran porsi yang diterima dari OFF atau hasil OCR. Bersifat sementara: ditampilkan untuk dikonfirmasi pengguna dan tidak disimpan.
 - **Pengaturan batas harian:** jenis batas (standar atau kustom) dan nilainya.
 - **Akun:** identitas pengguna dari Google.
-- Server menyimpan akun, riwayat asupan, dan pengaturan setiap pengguna. Menu tidak disimpan di server.
+- Firebase menyimpan akun, riwayat asupan, dan pengaturan batas harian setiap pengguna, terpisah per akun. Server tidak menyimpan data pengguna. Menu tidak disimpan di cloud. (K-25)
 - DataGiziSementara tidak disimpan sebagai data produk tersendiri. Nilainya disalin ke CatatanAsupan.
 - Total harian tidak disimpan, dihitung dari entri asupan pada tanggal itu.
 
@@ -89,15 +97,15 @@ Aplikasi Android untuk mencatat asupan karbohidrat total harian dan memberi peri
 - Login wajib, hanya satu kali saat pertama kali memakai aplikasi (instal ulang atau pindah HP dihitung pertama kali).
 - Pengguna tidak diminta login ulang selama sesinya masih berlaku. Layar login muncul lagi hanya bila sesi tidak dapat dipertahankan.
 - Login membutuhkan internet. Bila gagal atau tidak ada internet, pengguna diberi tahu dan dapat mencoba lagi.
-- Bila akun sudah punya data di server, data dipulihkan otomatis setelah login.
+- Bila akun sudah punya data di cloud, data dipulihkan otomatis setelah login.
 
 ### Sinkronisasi
-- Setiap entri baru, penghapusan, dan perubahan batas dicadangkan ke server otomatis saat ada internet.
+- Setiap entri baru, penghapusan, dan perubahan batas dicadangkan ke cloud otomatis saat ada internet.
 - Saat offline, pencatatan tetap berjalan dan dikirim kemudian saat online.
 - Kegagalan sinkronisasi tidak mengganggu pengguna dan dicoba lagi otomatis.
-- Entri yang sudah dihapus tidak boleh muncul kembali di perangkat mana pun, termasuk setelah pemulihan.
-- Bila data berbeda antar perangkat, data yang paling baru dipakai.
-- Perubahan dari perangkat lain (entri baru, penghapusan, dan perubahan batas) diterima otomatis: diperiksa setiap kali aplikasi dibuka atau kembali ke depan, saat ada internet. Pengguna tidak perlu menekan apa pun, dan tidak ada pemberitahuan.
+- Entri yang sudah dihapus tidak boleh muncul kembali di perangkat mana pun, termasuk setelah pemulihan. Isi entri yang dihapus juga dibuang dari cloud (K-25).
+- Entri tidak bisa diubah, sehingga entri dari dua perangkat tidak pernah bentrok. Bila batas harian diubah di dua perangkat, perubahan yang terakhir sampai di cloud dipakai (K-25).
+- Perubahan dari perangkat lain (entri baru, penghapusan, dan perubahan batas) diterima otomatis selama aplikasi terbuka dan ada internet (K-25). Pengguna tidak perlu menekan apa pun, dan tidak ada pemberitahuan.
 - Perubahan di perangkat ini yang belum terkirim tidak boleh hilang atau tertimpa oleh perubahan yang diterima, kecuali penghapusan: entri yang sudah dihapus di perangkat mana pun tetap terhapus.
 
 ### Metode input
@@ -120,6 +128,7 @@ Aplikasi Android untuk mencatat asupan karbohidrat total harian dan memberi peri
 ### Konfirmasi dan pencatatan
 - Pada scan barcode dan cari menu, pengguna menentukan jumlah yang dikonsumsi lalu mengonfirmasi.
 - Pada baca label gizi (OCR), hasil pembacaan ditampilkan, pengguna menentukan jumlah, lalu mengonfirmasi hasil pembacaan dan jumlah itu sekaligus (satu konfirmasi). Bila ditolak, pembacaan diulang.
+- Jumlah karbohidrat satu entri boleh 0 sampai 1000 g. Angka negatif atau lebih dari 1000 g ditolak dengan pesan. Produk 0 g (misalnya air mineral) tetap bisa dicatat. (K-27)
 - Setelah dikonfirmasi, karbohidrat dihitung, entri tersimpan, total harian diperbarui, dan data disinkronkan.
 - Bila total melebihi batas, pengguna diberi peringatan.
 
@@ -144,8 +153,8 @@ Aplikasi Android untuk mencatat asupan karbohidrat total harian dan memberi peri
   - Hapus Entri Histori `<<extend>>` Lihat Histori Asupan (pengguna memilih menghapus).
   - Pulihkan Data `<<extend>>` Login dengan Google (akun sudah punya data).
   - Login tidak digambar sebagai `<<include>>` dari fitur lain.
-  - Sinkronkan Data berjalan otomatis, ditulis sebagai catatan. Catatannya mencakup dua arah: mengirim perubahan ke server, dan menerima perubahan dari perangkat lain saat aplikasi dibuka atau kembali ke depan (K-20).
-  - Pulihkan Data memakai mekanisme yang sama dengan menerima perubahan, dimulai dari awal (K-20).
+  - Sinkronkan Data berjalan otomatis, ditulis sebagai catatan. Catatannya mencakup dua arah: mengirim perubahan ke cloud, dan menerima perubahan dari perangkat lain selama aplikasi terbuka (K-25).
+  - Pulihkan Data memakai mekanisme yang sama dengan menerima perubahan: setelah login, data akun di cloud terbaca ke perangkat (K-25).
 
 ## 6. Diagram yang akan dibuat dan tingkat detailnya
 Urutan: use case, activity, component, deployment, class, sequence.
@@ -156,7 +165,7 @@ Urutan: use case, activity, component, deployment, class, sequence.
 | Activity (utama, Login, Scan, OCR, Cari Menu, Histori dan Hapus, Sinkronisasi) | Keputusan, loop, dan jalur gagal yang terlihat pengguna | Pesan teks persis, nama kolom, mekanisme sesi |
 | Component | Modul utama dan antarmukanya di aplikasi dan server | Repository, controller, nama kelas teknis |
 | Deployment | Perangkat, server, layanan eksternal, komponen yang ditempatkan pada perangkat atau server, dan komunikasi antarnya | Nama file, driver, protokol rinci |
-| Class | Kelas domain (CatatanAsupan, Menu, Pengaturan, Akun, DataGiziSementara), kelas layanan (LayananProduk, LayananMenu, LayananAsupan, LayananAkun, LayananSinkronisasi, LayananOCR), kelas penyimpanan (PenyimpananLokal, PenyimpananServer), kelas eksternal (Open Food Facts, Google), beserta operasi, atribut, dan relasinya | Nama teknologi implementasi (produk database, protokol, mekanisme sesi) |
+| Class | Kelas domain (CatatanAsupan, Menu, Pengaturan, Akun, DataGiziSementara), kelas layanan (LayananProduk, LayananMenu, LayananAsupan, LayananAkun, LayananOCR), kelas penyimpanan (PenyimpananLokal), kelas eksternal (Open Food Facts, Google, Firebase) (K-25), beserta operasi, atribut, dan relasinya | Nama teknologi implementasi (produk database, protokol, mekanisme sesi) |
 | Sequence | Urutan interaksi antar bagian sistem | Query, nama endpoint, protokol |
 
 Aturan penggambaran activity: langkah pilihan pengguna (memilih menu, memilih entri untuk dihapus) digambar linear tanpa cabang "tidak memilih". Sifat opsionalnya ditunjukkan di use case diagram (extend) dan di bagian 4. Percabangan dan loop dipakai hanya untuk kondisi sistem dan penolakan atau kegagalan yang disebut eksplisit di bagian 4.
@@ -164,7 +173,7 @@ Aturan penggambaran activity: langkah pilihan pengguna (memilih menu, memilih en
 ## 7. Di luar cakupan
 Kontribusi produk ke OFF, pencarian OFF sebagai metode input, OCR hibrida (lokal + server), iOS, menu diunduh dari server, ekspor/impor cadangan manual, edit entri histori, email + password dan lupa password, logout dan ganti akun, hapus akun.
 
-Pekerjaan lanjutan (future work): sinkronisasi otomatis saat aplikasi tidak dibuka (*background sync*, memakai WorkManager; Android menjalankannya paling cepat setiap 15 menit dan bisa menundanya lebih lama untuk hemat baterai); server memberi tahu perangkat secara langsung saat ada perubahan (notifikasi dorong), sehingga perubahan muncul seketika. Penerimaan perubahan saat login dan saat aplikasi dibuka sudah menjadi fitur (K-20, K-21).
+Pekerjaan lanjutan (future work): sinkronisasi otomatis saat aplikasi tidak dibuka (*background sync*, memakai WorkManager; Android menjalankannya paling cepat setiap 15 menit dan bisa menundanya lebih lama untuk hemat baterai); server memberi tahu perangkat secara langsung saat ada perubahan (notifikasi dorong), sehingga perubahan muncul seketika. Penerimaan perubahan selama aplikasi terbuka sudah menjadi fitur (K-25).
 
 ## 8. Belum ditentukan (tidak menghalangi diagram)
 - Mesin OCR: server sendiri atau pihak ke-3, teks biasa atau LLM.
@@ -172,7 +181,7 @@ Pekerjaan lanjutan (future work): sinkronisasi otomatis saat aplikasi tidak dibu
 - Desain antarmuka (bentuk halaman detail menu, cara menutupnya, tata letak, ukuran huruf, dan teks) ditentukan pada tahap desain UI. Diagram hanya menggambarkan alur dan perilaku, bukan bentuk layar.
 - Cara pengguna menentukan jumlah yang dikonsumsi (porsi, gram, atau lainnya) diserahkan kepada pelaksana implementasi.
 - Bahasa pemrograman dan framework.
-- Logout dan ganti akun, hapus akun, serta kebijakan privasi untuk data kesehatan di server.
+- Logout dan ganti akun, hapus akun, serta kebijakan privasi untuk data kesehatan yang disimpan di Firebase (K-25).
 - Pemakaian aplikasi bila pengguna belum punya akun Google.
 
 # decisions
@@ -194,8 +203,8 @@ Status boleh campuran, misalnya "SEBAGIAN DIGANTIKAN, SEBAGIAN USANG".
 - Ditolak: membatasi class diagram pada kelas konseptual saja.
 
 ## K-02 Class diagram: dua kelas per layanan
-- Status: FINAL
-- Keputusan: LayananAkun dan LayananSinkronisasi ada di paket Aplikasi dan paket Server (nama sama, dibedakan paket). Versi gabungan (satu kelas) dibuang.
+- Status: SEBAGIAN DIGANTIKAN (2026-12-01)
+- [SEBAGIAN DIGANTIKAN → K-25: "dan LayananSinkronisasi"] Keputusan: LayananAkun dan LayananSinkronisasi ada di paket Aplikasi dan paket Server (nama sama, dibedakan paket). Versi gabungan (satu kelas) dibuang.
 - Alasan: sejalan dengan component diagram dan sequence Sinkronisasi, dan menampilkan panggilan lintas perangkat. Praktik umum.
 - Ditolak: satu kelas gabungan (sah menurut UML, tetapi kurang jelas); pembeda nama seperti LayananAkunKlien.
 
@@ -205,13 +214,13 @@ Status boleh campuran, misalnya "SEBAGIAN DIGANTIKAN, SEBAGIAN USANG".
 - Alasan diganti: tugas lanjutan mengarah ke implementasi, jadi konsistensi harus sampai detail terkecil.
 
 ## K-04 Pencadangan lewat perantara di aplikasi
-- Status: FINAL
-- Keputusan: LayananAsupan hanya menyimpan lokal lalu memicu LayananSinkronisasi (aplikasi) tanpa menunggu (pesan asinkron). Antrean, offline, dan coba ulang menjadi tanggung jawab modul sinkronisasi.
+- Status: SEBAGIAN DIGANTIKAN (2026-12-01)
+- [SEBAGIAN DIGANTIKAN → K-25: "lalu memicu LayananSinkronisasi (aplikasi) tanpa menunggu (pesan asinkron). Antrean, offline, dan coba ulang menjadi tanggung jawab modul sinkronisasi."] Keputusan: LayananAsupan hanya menyimpan lokal lalu memicu LayananSinkronisasi (aplikasi) tanpa menunggu (pesan asinkron). Antrean, offline, dan coba ulang menjadi tanggung jawab modul sinkronisasi.
 - Alasan: pencatatan tidak boleh gagal karena jaringan, dan logika offline dan retry berada di satu tempat (bagian 4 software requirements).
 - Ditolak: LayananAsupan memanggil server langsung.
 
 ## K-05 Akun dan sinkronisasi di aplikasi dipecah
-- Status: FINAL
+- Status: DIGANTIKAN oleh K-25 (2026-12-01)
 - Keputusan: LayananAkun (login dan sesi) dan LayananSinkronisasi (kirim dan pulihkan) adalah dua kelas terpisah di aplikasi.
 - Alasan: LayananProduk perlu sesi pengguna untuk OCR (OCR hanya untuk pengguna yang login).
 - Ditolak: satu modul gabungan akun dan sinkronisasi.
@@ -237,8 +246,8 @@ Status boleh campuran, misalnya "SEBAGIAN DIGANTIKAN, SEBAGIAN USANG".
 - Alasan: aturan UML. Panah menunjukkan arah ketergantungan, bukan arah aliran data.
 
 ## K-10 Hal yang dipertahankan di class diagram
-- Status: FINAL
-- Keputusan: operasi perbaruiSesi() dipertahankan (bagian 4: pengguna tidak login ulang selama sesi berlaku). Penanda sinkronisasi (diubahPada, dihapusPada, tersinkron) dipertahankan karena bukan teknologi implementasi.
+- Status: SEBAGIAN DIGANTIKAN (2026-12-01)
+- [SEBAGIAN DIGANTIKAN → K-25: "Penanda sinkronisasi (diubahPada, dihapusPada, tersinkron) dipertahankan karena bukan teknologi implementasi."] Keputusan: operasi perbaruiSesi() dipertahankan (bagian 4: pengguna tidak login ulang selama sesi berlaku). Penanda sinkronisasi (diubahPada, dihapusPada, tersinkron) dipertahankan karena bukan teknologi implementasi.
 
 ## K-11 Penamaan dan atribut data
 - Status: FINAL
@@ -251,7 +260,7 @@ Status boleh campuran, misalnya "SEBAGIAN DIGANTIKAN, SEBAGIAN USANG".
 - [SEBAGIAN DIGANTIKAN → K-18: "Pesan berupa kata kerja, bukan nama metode atau endpoint."] Keputusan: level layanan, tanpa antarmuka pengguna. Partisipan memakai nama kelas, dengan "(aplikasi)" atau "(server)" untuk nama ganda. Pesan berupa kata kerja, bukan nama metode atau endpoint. Cabang hanya untuk kondisi yang mengubah partisipan atau urutan, sehingga pembatalan hapus tidak digambar di sequence.
 
 ## K-13 Server dan Google
-- Status: TERBUKA
+- Status: DIGANTIKAN oleh K-25 (2026-12-01)
 - Masalah: slide dan K-16 menyatakan token Google diverifikasi server. Component dan deployment tidak menggambar komunikasi server ke Google, dan deskripsi deployment menulis "Server tidak berkomunikasi dengan Google". Class diagram menggambar LayananAkun (server) ke Google.
 - Opsi 1: server memverifikasi lewat Google. Tambahkan garis di deployment dan antarmuka di component.
 - Opsi 2: server memverifikasi tanpa memanggil Google. Hapus hubungan itu dari class diagram.
@@ -262,8 +271,8 @@ Status boleh campuran, misalnya "SEBAGIAN DIGANTIKAN, SEBAGIAN USANG".
 - Catatan: use case diagram dianggap memenuhi syarat FR.
 
 ## K-15 Deployment
-- Status: SEBAGIAN DIGANTIKAN
-- [SEBAGIAN DIGANTIKAN → K-24: "dan Server (4 komponen server)"] Keputusan: node Perangkat Android (6 komponen aplikasi) dan Server (4 komponen server). Open Food Facts dan Google sebagai node eksternal. Komunikasi digambar antar node tanpa protokol. Mesin OCR tidak digambar (belum ditentukan).
+- Status: SEBAGIAN DIGANTIKAN (2026-12-01)
+- [SEBAGIAN DIGANTIKAN → K-24: "dan Server (4 komponen server)"] [SEBAGIAN DIGANTIKAN → K-25: "(6 komponen aplikasi)"] Keputusan: node Perangkat Android (6 komponen aplikasi) dan Server (4 komponen server). Open Food Facts dan Google sebagai node eksternal. Komunikasi digambar antar node tanpa protokol. Mesin OCR tidak digambar (belum ditentukan).
 
 ## K-16 Gaya arsitektur
 - Status: FINAL
@@ -292,14 +301,14 @@ Status boleh campuran, misalnya "SEBAGIAN DIGANTIKAN, SEBAGIAN USANG".
 - Parameter: tidak ditampilkan di pesan sequence, hanya nama operasi. Parameter tetap ditulis di class diagram. Perubahan parameter yang hanya mengubah bentuk panggilan tidak mengubah sequence. Bila perubahan itu menambah langkah baru (misalnya data harus diambil dulu dari kelas lain), sequence tetap ditambah satu pesan.
 
 ## K-19 Pemulihan data menulis langsung ke penyimpanan lokal
-- Status: FINAL
+- Status: DIGANTIKAN oleh K-25 (2026-12-01)
 - Keputusan: LayananSinkronisasi (aplikasi) bergantung langsung ke PenyimpananLokal, baik untuk arah kirim maupun pemulihan. Pemulihan data setelah login (entri dan pengaturan batas) ditulis langsung ke PenyimpananLokal, tidak lewat LayananAsupan. Class diagram dan sequence Login mengikuti component diagram.
 - Alasan: LayananAsupan sudah memegang pencatatan, total harian, peringatan, histori, dan hapus entri; menambah pemulihan memberinya dua alasan untuk berubah. Pemulihan tidak membutuhkan perhitungan atau peringatan, pengaturan batas bukan urusan LayananAsupan, dan jalur lewat LayananAsupan membuat ketergantungan melingkar dengan K-04. Entri hasil pemulihan harus ditulis apa adanya, termasuk status terhapus (bagian 4 software requirements: entri yang sudah dihapus tidak boleh muncul kembali).
 - Ditolak: pemulihan lewat LayananAsupan.
 - Catatan: aturan "data paling baru dipakai" dijaga di LayananSinkronisasi. Operasi tulis untuk pemulihan di PenyimpananLokal belum ada di class diagram dan ditambahkan saat class diagram diperbarui.
 
 ## K-20 Cek berkala: menerima perubahan dari perangkat lain
-- Status: SEBAGIAN DIGANTIKAN (2026-11-30)
+- Status: DIGANTIKAN oleh K-25 (2026-12-01)
 - [SEBAGIAN DIGANTIKAN → K-21: "dan berkala saat ada internet"] Keputusan: sinkronisasi menjadi dua arah. Selain mengirim, aplikasi menarik perubahan dari server: setelah login (dari awal, inilah Pulihkan Data), setiap kali aplikasi dibuka, dan berkala saat ada internet. Menggantikan K-06. Notifikasi dorong dari server tetap future work (bagian 7).
 - Alasan: data di dua perangkat bisa berbeda sampai instal ulang, dan entri yang dihapus di HP lain tetap tampil di HP ini (temuan review spike-sync). Mekanisme tarik cukup murah karena server dan login sudah jalan.
 - Ditolak: notifikasi dorong (butuh layanan tambahan dan waktu); memulihkan semua data setiap aplikasi dibuka (boros dan lambat bila data banyak); penanda berdasarkan jam HP (jam HP bisa salah, entri bisa terlewat).
@@ -361,7 +370,7 @@ Aturan gabung di aplikasi (per entri, berdasarkan `id`):
 Test minimal di server: halaman pertama dari 0, pembagian halaman dengan `masih_ada`, penanda tidak berubah bila tidak ada perubahan, entri terhapus ikut tanpa isi, pengaturan hanya muncul bila berubah, versi lama yang diabaikan tidak menaikkan nomor urut, akun A tidak melihat perubahan akun B, `sejak` terlalu besar 409, `sejak` dan `batas` tidak sah 422, token tidak sah 401.
 
 ## K-21 Cakupan cek berkala di Android: tanpa sinkronisasi otomatis saat aplikasi tidak dibuka
-- Status: FINAL (2026-11-29)
+- Status: DIGANTIKAN oleh K-25 (2026-12-01)
 - Keputusan: aplikasi memeriksa perubahan hanya setelah login (dari awal) dan setiap kali aplikasi dibuka atau kembali ke depan, bila ada internet. Sinkronisasi otomatis saat aplikasi tidak dibuka (*background sync*, WorkManager) tidak dibuat untuk tenggat ini dan menjadi future work (bagian 7). Menggantikan pemicu berkala di K-20; kontrak server, penanda, pembagian halaman, dan aturan gabung K-20 tetap berlaku.
 - Alasan: aplikasi tidak punya pemberitahuan, jadi pengguna hanya melihat data saat aplikasi terbuka, dan saat itu pemeriksaan sudah berjalan. WorkManager menambah sekitar setengah hari kerja Android, dan waktu jalannya di HP tidak bisa dijamin (paling cepat setiap 15 menit, Android bisa menundanya lebih lama untuk hemat baterai).
 - Ditolak: WorkManager sekarang (Opsi A); manfaatnya kecil dibanding risiko jadwal.
@@ -374,7 +383,7 @@ Test minimal di server: halaman pertama dari 0, pembagian halaman dengan `masih_
 - Ditolak: mendeteksi tabel langsung di kamera sebelum memotret (butuh pengenalan teks di perangkat, bertentangan dengan bagian 2); hanya menulis syarat foto tanpa bantuan di aplikasi (pengguna, termasuk lansia, tidak tahu kenapa gagal).
 
 ## K-23 Koreksi jam HP dengan metode Airship
-- Status: FINAL (2026-11-30)
+- Status: DIGANTIKAN oleh K-25 (2026-12-01)
 - Keputusan:
   - Aplikasi mengirim `dikirim_pada`, yaitu jam HP saat mengirim, di setiap kiriman entri dan batas harian. Server menghitung waktu terkoreksi = jam server saat menerima − (`dikirim_pada` − `diubah_pada`). Hasilnya tidak boleh melewati jam server. `dihapus_pada` dikoreksi dengan cara yang sama. Server menyimpan dan mengirim waktu terkoreksi, bukan jam HP.
   - Server tidak menolak kiriman karena jam HP. Penolakan waktu yang lebih dari 5 menit di depan jam server dihapus.
@@ -413,7 +422,7 @@ Sumber:
 1. Airship, "Devices and Timestamps": https://www.airship.com/blog/devices-and-timestamps-seriously-though-wtf/
 
 ## K-24 Server OCR dan server sinkronisasi dijalankan terpisah
-- Status: FINAL (2026-12-01)
+- Status: DIGANTIKAN oleh K-25 (2026-12-01)
 - Keputusan:
   - Server OCR (folder `spike-ocr`, branch ocr-server) dan server sinkronisasi (folder `spike-sync`, branch spike-sync) tetap dua aplikasi terpisah. Masing-masing punya alamat dan deploy sendiri di Azure.
   - Deployment diagram menggambar dua node server: Server OCR (LayananOCR, LayananAkun) dan Server Sinkronisasi (LayananAkun, LayananSinkronisasi, PenyimpananServer). LayananAkun (server) ada di kedua node karena kedua server memeriksa login. Menggantikan node Server di K-15.
@@ -436,3 +445,69 @@ Sumber:
   - Ada dua deploy di Azure, masing-masing dengan env var dan secret sendiri.
   - Penyimpanan permanen database server sinkronisasi tidak diputuskan di K-24. Saat ini database ada di `/tmp/sync.db` dan hilang setiap server sinkronisasi restart atau dideploy ulang.
   - Kedua server tetap bisa digabung nanti. Bila digabung, isi `haigulaku.syncUrl` dengan alamat yang sama seperti `haigulaku.serverUrl`.
+
+## K-25 Sinkronisasi memakai Firebase Firestore
+- Status: FINAL (2026-12-01)
+- Keputusan:
+  - Aplikasi menyimpan entri dan batas harian di Firebase Firestore, menggantikan penyimpanan lokal sendiri (Room) dan server sinkronisasi sendiri (spike-sync). Salinan Firestore di HP (cache offline) menjadi penyimpanan lokal, sehingga pencatatan tetap berjalan tanpa internet [1]. Firestore yang mengirim perubahan ke cloud saat ada internet dan menerima perubahan dari perangkat lain selama aplikasi terbuka.
+  - Data disimpan per akun: satu dokumen untuk setiap entri, dengan id entri sebagai id dokumen, dan satu dokumen batas harian per akun.
+  - Hapus entri menghapus dokumennya, tanpa tanda terhapus. Firestore menyampaikan penghapusan itu ke perangkat lain.
+  - Entri tidak bisa diubah, jadi entri dari dua perangkat tidak bentrok. Untuk batas harian, perubahan yang terakhir sampai di cloud dipakai.
+  - Aplikasi tidak menunggu balasan cloud setelah menyimpan. Layar membaca data di HP, yang langsung berubah setelah disimpan.
+  - Login: aplikasi mengambil token Google seperti sebelumnya, lalu login ke Firebase Authentication dengan token itu. Aplikasi tidak lagi memanggil `POST /auth/google` di server OCR.
+  - Server OCR tetap dipakai tanpa perubahan: `POST /ocr` wajib token Google, dan server memverifikasinya dengan kunci publik Google. Untuk server OCR, ini memilih Opsi 1 di K-13.
+  - Aturan keamanan Firestore: setiap akun hanya bisa membaca dan menulis datanya sendiri. Entri hanya bisa dibuat dan dihapus, tidak bisa diubah. Pemeriksaan isi data di aturan keamanan diputuskan di K-26.
+  - Server sinkronisasi (spike-sync) tidak dipakai lagi. Kodenya tetap ada di branch spike-sync.
+  - Data uji di Room pada HP penguji tidak dipindahkan ke Firestore.
+  - Menggantikan K-05, K-19, K-20, K-21, K-23, dan K-24 seluruhnya, serta bagian K-02, K-04, K-10, dan K-15 yang diberi tanda.
+  - Diagram diperbarui sekaligus dalam satu perubahan (K-17). Firebase digambar sebagai layanan eksternal, sama seperti Google dan Open Food Facts. Firestore dan cache offline tidak digambar (K-01).
+    - Deployment: node Perangkat Android, node Server OCR (LayananOCR, LayananAkun), dan node eksternal Open Food Facts, Google, dan Firebase. Aplikasi berkomunikasi langsung dengan Firebase.
+    - Component: komponen sinkronisasi di aplikasi dan di server dihapus. PenyimpananLokal berhubungan dengan Firebase.
+    - Class: LayananSinkronisasi (aplikasi dan server) dan PenyimpananServer dihapus. Firebase menjadi kelas eksternal. Atribut diubahPada, dihapusPada, dan tersinkron dihapus dari CatatanAsupan dan Pengaturan. Operasi usulan di K-20 tidak dipakai.
+    - Sequence Sinkronisasi: LayananAsupan menyimpan ke PenyimpananLokal, Firebase menerima perubahan saat online, lalu perangkat lain menerima perubahan itu.
+    - Sequence Login: Google memberi token, aplikasi login ke Firebase, lalu data akun terbaca dari Firebase (Pulihkan Data).
+    - Activity Sinkronisasi: tanpa penanda dan tanpa cabang penanda tidak dikenal.
+    - Use case: catatan Sinkronkan Data dan Pulihkan Data mengikuti bagian 5.
+- Alasan:
+  - Tenggat 3 Desember 2026. Logika sinkronisasi K-20 sampai K-24 (penanda, pembagian halaman, aturan gabung, penanda tidak dikenal, koreksi jam HP, dan dua server) sulit dipertahankan. Server sinkronisasi juga belum dideploy, dan databasenya belum permanen.
+  - Aplikasi yang bisa dirilis lebih penting daripada memakai kode server yang sudah dibuat.
+  - Firestore sudah menyediakan penyimpanan offline, antrean kirim, coba ulang, penerimaan perubahan dari perangkat lain, dan pemulihan di HP baru. Kode sinkronisasi buatan sendiri sekitar 1.000 baris (server dan aplikasi, tanpa test) tidak diperlukan lagi.
+  - Hanya batas harian yang bisa bentrok, karena entri tidak bisa diubah. Karena itu, "perubahan terakhir yang sampai di cloud dipakai" sudah cukup.
+  - Menghapus dokumen membuat isi entri yang dihapus (data kesehatan) tidak tersimpan lagi di cloud. Aturan keamanannya juga lebih sederhana daripada tanda terhapus.
+  - Firestore bisa dibuat di Jakarta (asia-southeast2) dan mengenkripsi semua data sebelum ditulis ke disk [2]. Server sinkronisasi sebelumnya ada di India dan menyimpan database tanpa enkripsi.
+- Ditolak: tetap memakai server spike-sync (perlu deploy, database permanen, dan aturan gabung yang belum diuji di HP sebelum tenggat); server sendiri untuk satu perangkat saja (antrean dan pemulihan tetap harus dibuat sendiri); Android Auto Backup (harus diaktifkan pengguna dan tidak berjalan setiap ada perubahan); Room tetap dipakai dengan Firestore sebagai cadangan (data harus disamakan dua arah antara Room dan Firestore, sehingga aturan gabung kembali); tanda terhapus untuk hapus entri (isi entri tetap tersimpan di cloud, dan setiap pencarian perlu menyaring entri terhapus).
+- Konsekuensi dan keterbatasan:
+  - Perubahan batas harian yang dibuat offline di satu HP bisa menimpa perubahan yang lebih baru dari HP lain, bila kiriman offline itu sampai belakangan.
+  - Bila dua HP yang sama-sama offline mengoreksi entri yang sama (hapus lalu input ulang), kedua entri pengganti tersimpan. Total harian terlalu besar sampai pengguna menghapus salah satunya di histori.
+  - Tulisan yang ditolak aturan keamanan dibatalkan di HP tanpa pesan. Karena itu, aplikasi wajib memeriksa data dengan batas yang sama sebelum menyimpan.
+  - Hapus entri tidak bisa dibatalkan.
+  - Sinkronisasi hanya berjalan selama aplikasi terbuka. Sinkronisasi saat aplikasi tidak dibuka tetap future work (bagian 7).
+  - Data kesehatan disimpan di layanan Google (Firebase). Tulis ini di dokumen keamanan dan privasi. Kebijakan privasi tetap belum ditentukan (bagian 8).
+  - Aplikasi bergantung pada Firebase. Pindah penyimpanan berarti menulis ulang PenyimpananLokal.
+  - Versi debug yang melewati login dihapus, karena aturan keamanan menolak data tanpa login. Ini sesuai bagian 4: login wajib.
+  - Kuota gratis Firestore per hari: 50.000 baca, 20.000 tulis, dan 20.000 hapus, dengan data tersimpan 1 GiB [3]. Jumlah ini cukup untuk uji kelompok.
+  - Perilaku saat HP lama offline (penghapusan dari HP lain tetap diterima setelah online) belum diuji. Uji di HP ada di todo K-25.
+
+Sumber:
+1. Firebase, "Access data offline": https://firebase.google.com/docs/firestore/manage-data/enable-offline
+2. Google Cloud, "Server-side encryption, Firestore": https://docs.cloud.google.com/firestore/native/docs/server-side-encryption
+3. Google Cloud, "Quotas and limits, Firestore": https://docs.cloud.google.com/firestore/quotas
+
+## K-26 Pemeriksaan isi data di aturan keamanan Firestore
+- Status: FINAL (2026-12-01)
+- Masalah: aplikasi membatasi karbohidrat entri 0 sampai 1000 g (K-27). Namun, siapa pun yang login bisa menulis ke Firestore tanpa lewat aplikasi, memakai token akunnya sendiri. Aturan per akun di K-25 membuat orang itu hanya bisa mengubah datanya sendiri.
+- Opsi A: aturan keamanan hanya memeriksa pemilik akun. Paling sederhana. Batas angka hanya dijaga aplikasi.
+- Opsi B: aturan keamanan juga memeriksa isi: field yang boleh ada, karbohidrat 0 sampai 1000 g (K-27), panjang nama makanan, jenis batas, dan nilai batas kustom. Batas di aplikasi dan aturan keamanan harus selalu sama (konsekuensi K-25). Angka panjang nama (100 huruf, dari server spike-sync) belum diputuskan.
+- Keputusan: Opsi B. Aturan keamanan memeriksa field yang boleh ada, karbohidrat entri 0 sampai 1000 g (K-27, bukan lebih dari 0), nama makanan paling banyak 100 huruf, jenis batas (standar atau kustom), dan nilai batas kustom lebih dari 0 sampai 1000 g. Tulisan yang tidak lolos ditolak Firestore.
+- Alasan: data yang tidak lewat aplikasi tetap diperiksa di cloud, sehingga data rusak tidak terbaca oleh aplikasi di HP lain milik akun yang sama. Ini juga sesuai prinsip memeriksa input di sisi server (materi Security and Privacy). Angka 100 huruf sama dengan yang sudah dipakai aplikasi saat mengirim nama.
+- Ditolak: Opsi A (data dengan isi aneh bisa masuk dan terbaca aplikasi).
+- Konsekuensi: aplikasi memeriksa angka dan panjang nama yang sama sebelum menyimpan, karena tulisan yang ditolak dibatalkan di HP tanpa pesan (K-25).
+
+## K-27 Jumlah karbohidrat entri 0 sampai 1000 g
+- Status: FINAL (2026-12-01)
+- Keputusan:
+  - Jumlah karbohidrat satu entri boleh 0 sampai 1000 g. Angka negatif dan angka lebih dari 1000 g ditolak, dan pengguna diberi pesan.
+  - Produk atau makanan 0 g (misalnya air mineral) boleh dicatat dari metode input mana pun, termasuk scan barcode dan scan label gizi.
+  - Aturan ini hanya untuk entri. Batas asupan kustom tetap harus lebih dari 0 (bagian 4).
+- Alasan: sebelumnya aplikasi menolak entri 0 g tanpa keputusan tertulis. Pengguna mungkin tetap ingin mencatat makanan atau minuman 0 g di histori. Angka paling besar 1000 g sudah dipakai aplikasi.
+- Konsekuensi: pesan "Isi angka lebih dari 0" di input manual dan tulisan "tidak perlu dicatat" untuk produk 0 g di layar scan diganti. Entri 0 g tidak mengubah total harian.
