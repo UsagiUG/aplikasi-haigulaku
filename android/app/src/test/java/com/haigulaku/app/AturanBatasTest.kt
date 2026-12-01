@@ -30,6 +30,12 @@ class AturanBatasTest {
         assertNull(AturanBatas.bacaGram("5000"))
     }
 
+    @Test fun bacaGramPalingBanyak1000SamaDenganServer() {
+        assertEquals(1000.0, AturanBatas.bacaGram("1000")!!, 0.0)
+        assertNull(AturanBatas.bacaGram("1000,5"))
+        assertNull(AturanBatas.bacaGram("2000"))
+    }
+
     @Test fun formatGram() {
         assertEquals("54", AturanBatas.formatGram(54.0))
         assertEquals("54,5", AturanBatas.formatGram(54.5))

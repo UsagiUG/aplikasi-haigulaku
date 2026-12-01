@@ -22,6 +22,8 @@ enum class SumberInput(val label: String) {
  * - [zonaWaktu]: zona waktu HP saat entri dicatat (mis. "+07:00"), dikirim ke server supaya
  *   server bisa menghitung [tanggal] dari waktu terkoreksi (K-23). Null untuk entri yang dicatat
  *   sebelum versi database 3, dan untuk entri dari HP lain (tidak pernah dikirim dari HP ini).
+ * - [ditolakServer]: true bila server menolak isinya (422, mis. lebih dari 1000 g). Entri tetap
+ *   tersimpan dan terhitung di HP ini, tetapi tidak dikirim ulang, dan dashboard memberi tahu pengguna.
  */
 @Entity(tableName = "catatan_asupan")
 data class CatatanAsupan(
@@ -36,4 +38,5 @@ data class CatatanAsupan(
     val dihapusPada: Long? = null,
     val tersinkron: Boolean = false,
     val zonaWaktu: String? = null,
+    val ditolakServer: Boolean = false,
 )

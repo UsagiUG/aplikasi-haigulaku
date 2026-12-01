@@ -77,7 +77,7 @@ fun LayarAturBatas(layanan: LayananAsupan, selesai: () -> Unit) {
                     scope.launch { layanan.aturBatas(JenisBatas.STANDAR, null); selesai() }
                 } else {
                     val nilai = AturanBatas.bacaGram(gram)
-                    if (nilai == null) salah = "Isi angka lebih dari 0, paling banyak 2000"
+                    if (nilai == null) salah = "Isi angka lebih dari 0, paling banyak 1000"
                     else scope.launch { layanan.aturBatas(JenisBatas.KUSTOM, nilai); selesai() }
                 }
             })

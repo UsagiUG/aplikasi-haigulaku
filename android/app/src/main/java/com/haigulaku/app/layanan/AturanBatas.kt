@@ -20,13 +20,16 @@ object AturanBatas {
 
     fun melebihi(total: Double, batas: Double): Boolean = total > batas
 
+    /** Angka gram paling besar untuk entri dan batas asupan. Sama dengan batas server sinkronisasi (le=1000). */
+    const val MAKS_GRAM = 1000.0
+
     /**
      * Membaca angka gram dari teks yang diketik pengguna. Menerima koma atau titik desimal.
-     * Mengembalikan null bila bukan angka, tidak lebih dari 0, atau tidak masuk akal (> 2000 g).
+     * Mengembalikan null bila bukan angka, tidak lebih dari 0, atau lebih dari [MAKS_GRAM].
      */
     fun bacaGram(teks: String): Double? {
         val angka = teks.trim().replace(',', '.').toDoubleOrNull() ?: return null
-        if (angka.isNaN() || angka <= 0.0 || angka > 2000.0) return null
+        if (angka.isNaN() || angka <= 0.0 || angka > MAKS_GRAM) return null
         return angka
     }
 

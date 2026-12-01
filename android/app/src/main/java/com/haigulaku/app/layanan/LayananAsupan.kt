@@ -77,6 +77,9 @@ class LayananAsupan(
 
     fun histori(): Flow<List<CatatanAsupan>> = penyimpanan.semuaEntri()
 
+    /** Jumlah catatan yang ditolak server dan hanya tersimpan di HP ini. */
+    fun jumlahDitolakServer(): Flow<Int> = penyimpanan.jumlahDitolakServer()
+
     suspend fun hapusEntri(id: String) {
         if (penyimpanan.tandaiTerhapus(id, jam()) > 0) sinkronisasi.kirimPerubahan()
     }

@@ -113,6 +113,8 @@ class KlienHttpSinkronisasi(
     companion object {
         /** Ukuran halaman cek berkala (bawaan server 200, maksimal 500). */
         const val UKURAN_HALAMAN = 200
+        /** Panjang nama makanan paling banyak yang diterima server. */
+        const val MAKS_NAMA = 100
 
         fun keTeksWaktu(ms: Long): String = Instant.ofEpochMilli(ms).toString()
 
@@ -123,7 +125,8 @@ class KlienHttpSinkronisasi(
         fun entriKeJson(e: CatatanAsupan, dikirimPada: Long): JSONObject = JSONObject()
             .put("id", e.id)
             .put("tanggal", e.tanggal)
-            .put("nama_makanan", e.namaMakanan ?: JSONObject.NULL)
+            // Server menerima nama paling panjang 100 huruf (mis. nama produk dari database produk bisa lebih panjang).
+            .put("nama_makanan", e.namaMakanan?.trim()?.take(MAKS_NAMA)?.ifEmpty { null } ?: JSONObject.NULL)
             .put("karbohidrat_g", e.karbohidratG)
             .put("sumber", e.sumber.name.lowercase())
             .put("diubah_pada", keTeksWaktu(e.diubahPada))

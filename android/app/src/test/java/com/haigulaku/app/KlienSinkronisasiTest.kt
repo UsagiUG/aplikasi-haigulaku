@@ -39,6 +39,11 @@ class KlienSinkronisasiTest {
         assertEquals(zonaWaktuSekarang(), KlienHttpSinkronisasi.entriKeJson(e, 2_000).getString("zona_waktu"))
     }
 
+    @Test fun namaPanjangDipotong100Huruf() {
+        val e = CatatanAsupan("id-1", "2026-11-28", "a".repeat(150), 40.0, SumberInput.BARCODE, 1, 1_000, null, false, "+07:00")
+        assertEquals(100, KlienHttpSinkronisasi.entriKeJson(e, 2_000).getString("nama_makanan").length)
+    }
+
     @Test fun zonaWaktuSekarang_bentukTandaJamMenit() {
         assertTrue(Regex("^[+-]\\d{2}:\\d{2}$").matches(zonaWaktuSekarang()))
     }

@@ -39,6 +39,8 @@ fun LayarDashboard(
 ) {
     val aliran = remember(layanan) { layanan.ringkasanHariIni() }
     val ringkasan by aliran.collectAsStateWithLifecycle(initialValue = null)
+    val aliranDitolak = remember(layanan) { layanan.jumlahDitolakServer() }
+    val jumlahDitolak by aliranDitolak.collectAsStateWithLifecycle(initialValue = 0)
 
     Scaffold(topBar = { BilahAtas("HaiGulaKu") }) { padding ->
         Column(
@@ -82,6 +84,15 @@ fun LayarDashboard(
                     }
                 }
                 Text("${r.entri.size} catatan hari ini", style = MaterialTheme.typography.bodyMedium)
+            }
+            if (jumlahDitolak > 0) {
+                // Entri yang ditolak server tetap dihitung di HP ini, tetapi tidak ikut tersimpan di akun.
+                Text(
+                    "$jumlahDitolak catatan ditolak server dan hanya tersimpan di HP ini, " +
+                        "sehingga tidak ikut dipulihkan di HP lain. Biasanya karena karbohidratnya lebih dari 1000 g.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Merah,
+                )
             }
 
             Spacer(Modifier.height(8.dp))

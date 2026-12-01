@@ -23,8 +23,15 @@ android {
         // Alamat server (spike-ocr di Azure). Diisi di gradle.properties: haigulaku.serverUrl=https://...
         val server = providers.gradleProperty("haigulaku.serverUrl").getOrElse("")
         buildConfigField("String", "SERVER_URL", "\"$server\"")
-        // Alamat server sinkronisasi (spike-sync). Kosong = sama dengan serverUrl (setelah server digabung).
-        val serverSync = providers.gradleProperty("haigulaku.syncUrl").getOrElse("")
+        // Alamat server sinkronisasi (spike-sync). Wajib diisi: server OCR tidak dipakai sebagai pengganti (K-24),
+        // karena kiriman sinkronisasi ke server OCR dibalas 404 tanpa pemberitahuan dan tertahan di antrean HP.
+        val serverSync = providers.gradleProperty("haigulaku.syncUrl").getOrElse("").trim()
+        if (serverSync.isEmpty()) {
+            throw GradleException(
+                "haigulaku.syncUrl di gradle.properties masih kosong. Isi dengan alamat server sinkronisasi " +
+                    "(spike-sync), tanpa garis miring di akhir. Bila kedua server digabung, isi sama dengan haigulaku.serverUrl."
+            )
+        }
         buildConfigField("String", "SYNC_URL", "\"$serverSync\"")
         // Versi build yang tampil di dashboard: hash commit terakhir yang mengubah folder android (+ "*" bila ada perubahan
         // yang belum di-commit) dan jam build. "dev" bila git tidak tersedia.

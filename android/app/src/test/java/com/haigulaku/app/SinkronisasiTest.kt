@@ -17,6 +17,7 @@ import com.haigulaku.app.layanan.SinkronisasiServer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -39,7 +40,14 @@ private class PenyimpananPalsu : PenyimpananLokal() {
         entri[id] = e.copy(dihapusPada = waktu, diubahPada = waktu, tersinkron = false)
         return 1
     }
-    override suspend fun entriBelumTersinkron() = entri.values.filter { !it.tersinkron }
+    override suspend fun entriBelumTersinkron() = entri.values.filter { !it.tersinkron && !it.ditolakServer }
+    override suspend fun tandaiDitolakServer(id: String, diubahPada: Long): Int {
+        val e = entri[id]?.takeIf { it.diubahPada == diubahPada } ?: return 0
+        entri[id] = e.copy(ditolakServer = true)
+        return 1
+    }
+    override fun jumlahDitolakServer(): Flow<Int> =
+        flowOf(entri.values.count { it.ditolakServer && it.dihapusPada == null })
     override fun pengaturan(): Flow<Pengaturan?> = flowOf(setelan)
     override suspend fun simpanPengaturan(pengaturan: Pengaturan) { setelan = pengaturan }
     override suspend fun ambilEntri(id: String) = entri[id]
@@ -132,7 +140,18 @@ class SinkronisasiTest {
         klien.tolakId = "a"
         assertTrue(sync.kirimAntrean())
         assertFalse(db.entri["a"]!!.tersinkron)
+        assertTrue(db.entri["a"]!!.ditolakServer)
         assertTrue(db.entri["b"]!!.tersinkron)
+    }
+
+    @Test fun entriDitolak_tidakDikirimUlang() = runBlocking {
+        db.simpanEntri(entri("a", 100))
+        klien.tolakId = "a"
+        assertTrue(sync.kirimAntrean())
+        klien.log.clear()
+        assertTrue(sync.kirimAntrean())
+        assertTrue(klien.log.isEmpty())
+        assertEquals(1, db.jumlahDitolakServer().first())
     }
 
     @Test fun halamanBerlanjut_penandaDisimpanSetiapHalaman() = runBlocking {

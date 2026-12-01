@@ -35,8 +35,9 @@ class HaiGulaKuApp : Application() {
     override fun onCreate() {
         super.onCreate()
         val db = DatabaseHaiGulaKu.buat(this)
-        // Alamat server sinkronisasi (gradle.properties haigulaku.syncUrl; kosong = sama dengan serverUrl).
-        val alamatSync = BuildConfig.SYNC_URL.ifBlank { BuildConfig.SERVER_URL }
+        // Alamat server sinkronisasi (gradle.properties haigulaku.syncUrl). Tidak pernah kosong:
+        // build gagal bila belum diisi, dan alamat server OCR tidak dipakai sebagai pengganti (K-24).
+        val alamatSync = BuildConfig.SYNC_URL
         layananSinkronisasi = if (alamatSync.isBlank()) SinkronisasiBelumAktif() else SinkronisasiServer(
             penyimpanan = db.penyimpananLokal(),
             klien = KlienHttpSinkronisasi(alamatSync),

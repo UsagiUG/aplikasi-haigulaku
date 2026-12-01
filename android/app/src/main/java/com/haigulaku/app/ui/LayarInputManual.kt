@@ -60,7 +60,7 @@ fun LayarInputManual(layanan: LayananAsupan, selesai: () -> Unit) {
             TombolUtama("Simpan", enabled = !menyimpan, onClick = {
                 val nilai = AturanBatas.bacaGram(gram)
                 if (nilai == null) {
-                    salah = "Isi angka lebih dari 0, paling banyak 2000"
+                    salah = "Isi angka lebih dari 0, paling banyak 1000"
                 } else {
                     menyimpan = true
                     scope.launch {

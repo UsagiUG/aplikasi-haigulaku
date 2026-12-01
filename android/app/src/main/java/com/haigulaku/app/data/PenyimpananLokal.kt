@@ -34,9 +34,20 @@ abstract class PenyimpananLokal {
     @Query("UPDATE catatan_asupan SET dihapusPada = :waktu, diubahPada = :waktu, tersinkron = 0 WHERE id = :id AND dihapusPada IS NULL")
     abstract suspend fun tandaiTerhapus(id: String, waktu: Long): Int
 
-    /** Entri (termasuk yang terhapus) yang belum terkirim ke server: antrean offline. */
-    @Query("SELECT * FROM catatan_asupan WHERE tersinkron = 0 ORDER BY diubahPada")
+    /**
+     * Entri (termasuk yang terhapus) yang belum terkirim ke server: antrean offline.
+     * Entri yang ditolak server tidak termasuk, supaya tidak dikirim ulang terus.
+     */
+    @Query("SELECT * FROM catatan_asupan WHERE tersinkron = 0 AND ditolakServer = 0 ORDER BY diubahPada")
     abstract suspend fun entriBelumTersinkron(): List<CatatanAsupan>
+
+    /** Tandai entri yang isinya ditolak server (422), hanya bila entri tidak berubah sejak dikirim. */
+    @Query("UPDATE catatan_asupan SET ditolakServer = 1 WHERE id = :id AND diubahPada = :diubahPada")
+    abstract suspend fun tandaiDitolakServer(id: String, diubahPada: Long): Int
+
+    /** Jumlah entri (belum dihapus) yang ditolak server, untuk pemberitahuan di dashboard. */
+    @Query("SELECT COUNT(*) FROM catatan_asupan WHERE ditolakServer = 1 AND dihapusPada IS NULL")
+    abstract fun jumlahDitolakServer(): Flow<Int>
 
     @Query("SELECT * FROM pengaturan WHERE id = 1")
     abstract fun pengaturan(): Flow<Pengaturan?>
@@ -113,7 +124,7 @@ class PengubahData {
 
 @Database(
     entities = [CatatanAsupan::class, Pengaturan::class, StatusSinkronisasi::class],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 @androidx.room.TypeConverters(PengubahData::class)
@@ -138,9 +149,16 @@ abstract class DatabaseHaiGulaKu : RoomDatabase() {
             }
         }
 
+        /** Versi 4: tanda entri yang ditolak server. Entri lama dianggap belum pernah ditolak. */
+        val MIGRASI_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `catatan_asupan` ADD COLUMN `ditolakServer` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun buat(context: Context): DatabaseHaiGulaKu =
             Room.databaseBuilder(context, DatabaseHaiGulaKu::class.java, "haigulaku.db")
-                .addMigrations(MIGRASI_1_2, MIGRASI_2_3)
+                .addMigrations(MIGRASI_1_2, MIGRASI_2_3, MIGRASI_3_4)
                 .build()
     }
 }

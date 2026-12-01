@@ -133,11 +133,15 @@ class SinkronisasiServer(
             when (val h = klien.kirimEntri(sesi.token, bagian)) {
                 is HasilKirim.Diterima -> tandaiTerkirim(sesi, bagian, h)
                 // Satu entri yang tidak sah membuat seluruh kiriman ditolak (422). Kirim satu per satu
-                // supaya entri lain tetap terkirim; entri yang ditolak tetap di antrean.
+                // supaya entri lain tetap terkirim. Entri yang ditolak ditandai, supaya tidak dikirim
+                // ulang terus (isinya akan tetap ditolak), dan dashboard memberi tahu pengguna.
                 HasilKirim.Ditolak -> for (e in bagian) {
                     when (val h1 = klien.kirimEntri(sesi.token, listOf(e))) {
                         is HasilKirim.Diterima -> tandaiTerkirim(sesi, listOf(e), h1)
-                        HasilKirim.Ditolak -> catat("entri ditolak server, tetap di antrean")
+                        HasilKirim.Ditolak -> {
+                            penyimpanan.tandaiDitolakServer(e.id, e.diubahPada)
+                            catat("entri ditolak server, tidak dikirim ulang")
+                        }
                         HasilKirim.Gagal -> return false
                     }
                 }
