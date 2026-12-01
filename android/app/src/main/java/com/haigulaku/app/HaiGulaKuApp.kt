@@ -33,3 +33,4 @@ class HaiGulaKuApp : Application() {
         layananAsupan = LayananAsupan(db.penyimpananLokal(), layananSinkronisasi)
     }
 }
+
