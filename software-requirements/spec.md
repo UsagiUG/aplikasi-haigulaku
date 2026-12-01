@@ -45,6 +45,12 @@ Berkas ini berisi tiga bagian: `todo`, `software requirements`, dan `decisions`.
 - [ ] OCR dengan bingkai panduan dan saran dari server (K-22)
   - [ ] Diagram: activity OCR dan sequence barcode-OCR menampilkan bingkai panduan dan saran saat karbohidrat tidak terbaca
   - [ ] Server: saran perbaikan foto di hasil OCR, beserta test
+- [ ] Server OCR dan server sinkronisasi terpisah (K-24)
+  - [ ] Aplikasi: build gagal bila `haigulaku.syncUrl` kosong, tanpa memakai `haigulaku.serverUrl` sebagai pengganti (branch android)
+  - [ ] Server: komentar letak salinan kode login di kedua server, dan test token tidak sah dibalas 401 di kedua server
+  - [ ] Server sinkronisasi: `versi` di `GET /health` dan daftar env var di PANDUAN.md (branch spike-sync)
+  - [ ] Deploy server sinkronisasi ke Azure, lalu isi `haigulaku.syncUrl`
+  - [ ] Deployment diagram: dua node server
 - [ ] Sisipkan gambar diagram ke laporan
 - [x] Sequence barcode, cari menu, login dan pemulihan, hapus entri, dan sinkronisasi memakai perantara sinkronisasi (K-04)
 - [x] Component dan deployment dibuat
@@ -63,7 +69,7 @@ Aplikasi Android untuk mencatat asupan karbohidrat total harian dan memberi peri
 - Gaya: client-server dengan **fat client**. Perhitungan, pencarian menu, histori, dan total harian dijalankan di aplikasi, sehingga tetap berfungsi tanpa internet.
 - Tiga bagian sistem:
   - **Aplikasi (client):** antarmuka, pencatatan, perhitungan, dan penyimpanan lokal.
-  - **Server:** pengenalan label gizi (OCR), akun, dan sinkronisasi data.
+  - **Server:** pengenalan label gizi (OCR), akun, dan sinkronisasi data. Dijalankan sebagai dua server terpisah: server OCR dan server sinkronisasi (K-24).
   - **Layanan eksternal:** Open Food Facts (OFF) untuk data produk (hanya baca), dan Google untuk login. Mesin OCR (server sendiri atau pihak ke-3) belum ditentukan.
 - OFF dipanggil langsung oleh aplikasi. OCR selalu lewat server dan tidak berjalan di perangkat. Fitur OCR dan sinkronisasi hanya dapat dipakai oleh pengguna yang sudah login.
 
@@ -256,8 +262,8 @@ Status boleh campuran, misalnya "SEBAGIAN DIGANTIKAN, SEBAGIAN USANG".
 - Catatan: use case diagram dianggap memenuhi syarat FR.
 
 ## K-15 Deployment
-- Status: FINAL
-- Keputusan: node Perangkat Android (6 komponen aplikasi) dan Server (4 komponen server). Open Food Facts dan Google sebagai node eksternal. Komunikasi digambar antar node tanpa protokol. Mesin OCR tidak digambar (belum ditentukan).
+- Status: SEBAGIAN DIGANTIKAN
+- [SEBAGIAN DIGANTIKAN → K-24: "dan Server (4 komponen server)"] Keputusan: node Perangkat Android (6 komponen aplikasi) dan Server (4 komponen server). Open Food Facts dan Google sebagai node eksternal. Komunikasi digambar antar node tanpa protokol. Mesin OCR tidak digambar (belum ditentukan).
 
 ## K-16 Gaya arsitektur
 - Status: FINAL
@@ -405,3 +411,28 @@ Test minimal di server: halaman pertama dari 0, pembagian halaman dengan `masih_
 
 Sumber:
 1. Airship, "Devices and Timestamps": https://www.airship.com/blog/devices-and-timestamps-seriously-though-wtf/
+
+## K-24 Server OCR dan server sinkronisasi dijalankan terpisah
+- Status: FINAL (2026-12-01)
+- Keputusan:
+  - Server OCR (folder `spike-ocr`, branch ocr-server) dan server sinkronisasi (folder `spike-sync`, branch spike-sync) tetap dua aplikasi terpisah. Masing-masing punya alamat dan deploy sendiri di Azure.
+  - Deployment diagram menggambar dua node server: Server OCR (LayananOCR, LayananAkun) dan Server Sinkronisasi (LayananAkun, LayananSinkronisasi, PenyimpananServer). LayananAkun (server) ada di kedua node karena kedua server memeriksa login. Menggantikan node Server di K-15.
+  - Penanganan risiko kode verifikasi login ada di dua server:
+    - Kedua server memakai kode verifikasi token Google yang sama (`verifikasi_token_google` dan `akun_saat_ini`, disalin dari spike-sync ke spike-ocr).
+    - Kedua server membaca client ID dari env var `GOOGLE_CLIENT_ID`, dengan nilai yang sama di kedua deploy.
+    - Ubah kode login di kedua server dalam satu commit. Tulis komentar di kode login masing-masing server yang menyebut letak salinannya.
+    - Kedua server punya test yang sama untuk login: token tidak sah dibalas 401.
+  - Penanganan risiko dua alamat server:
+    - Aplikasi membaca alamat server sinkronisasi dari `haigulaku.syncUrl` di `gradle.properties`. Bila kosong, build gagal dengan pesan yang menyebut pengaturan itu. Aplikasi tidak memakai alamat server OCR (`haigulaku.serverUrl`) sebagai pengganti.
+    - PANDUAN.md masing-masing server mendaftar env var dan secret yang dibutuhkan server itu.
+    - `GET /health` kedua server menyertakan `versi` (hash commit), supaya versi yang sedang berjalan bisa dicek. spike-sync menambahkannya dengan cara yang sama seperti spike-ocr.
+    - Perubahan kontrak sinkronisasi dideploy ke server sinkronisasi bersamaan dengan rilis aplikasi yang memakainya, seperti di K-23. Deploy server OCR tidak perlu menunggu server sinkronisasi.
+- Alasan:
+  - Server terpisah tidak butuh perubahan kode server. Kedua server sudah punya Dockerfile sendiri, dan aplikasi sudah punya pengaturan alamat server sinkronisasi.
+  - Deploy ulang server OCR, yang sering terjadi selama perbaikan parser, tidak me-restart server sinkronisasi.
+  - Build yang gagal langsung terlihat oleh pengembang. Sebaliknya, kiriman sinkronisasi ke server OCR dibalas 404 tanpa pemberitahuan ke pengguna dan tertahan di antrean HP.
+- Ditolak: menggabungkan kedua server menjadi satu aplikasi (main.py, test, requirements, dan halaman uji harus disatukan, merge harus menjaga kredit penulis spike-sync, dan setiap deploy ulang OCR ikut me-restart sinkronisasi; tidak sebanding dengan tenggat); kode login dalam satu paket bersama yang dipakai kedua server (menambah struktur untuk kode sekitar 20 baris).
+- Konsekuensi dan keterbatasan:
+  - Ada dua deploy di Azure, masing-masing dengan env var dan secret sendiri.
+  - Penyimpanan permanen database server sinkronisasi tidak diputuskan di K-24. Saat ini database ada di `/tmp/sync.db` dan hilang setiap server sinkronisasi restart atau dideploy ulang.
+  - Kedua server tetap bisa digabung nanti. Bila digabung, isi `haigulaku.syncUrl` dengan alamat yang sama seperti `haigulaku.serverUrl`.
