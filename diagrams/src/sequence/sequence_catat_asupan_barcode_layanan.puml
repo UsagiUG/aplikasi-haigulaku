@@ -17,41 +17,46 @@ sequenceDiagram {
 actor "Pengguna" as U
 participant "LayananProduk" as Produk
 participant "Open Food Facts" as OFF
+participant "LayananAkun\n(aplikasi)" as AkunApp
 participant "LayananOCR\n(server)" as OCR
 participant "LayananAsupan" as Asupan
-participant "LayananSinkronisasi\n(aplikasi)" as Sinkron
+participant "PenyimpananLokal" as PL
 
 U -> Produk : Scan barcode
 
 alt tidak ada internet
     Produk --> U : Beritahu tidak ada internet\n(dapat mencoba lagi)
 else ada internet
-    Produk -> OFF : Cari produk
+    Produk -> OFF : cariProduk()
 
     alt produk ditemukan
         OFF --> Produk : Data produk
     else tidak ada / OFF gagal
         Produk --> U : Minta foto label gizi
         U -> Produk : Foto label gizi
-        Produk -> OCR : Kirim foto label
+        Produk -> AkunApp : perbaruiSesi()
+        AkunApp --> Produk : Sesi berlaku
+        Produk -> OCR : bacaLabel()
         OCR --> Produk : Hasil bacaan
     end
 
     Produk --> U : Tampilkan data karbohidrat
     U -> Produk : Jumlah + konfirmasi
 
-    Produk -> Asupan : Catat asupan
-    Asupan -> Asupan : Hitung karbohidrat,\nsimpan entri, perbarui total
+    Produk -> Asupan : catatAsupan()
+    Asupan -> Asupan : hitungKarbohidrat()
+    Asupan -> PL : simpanEntri()
+    PL --> Asupan : Tersimpan di perangkat
+    note right of PL
+      Tidak menunggu balasan cloud.
+      Lihat sequence Sinkronisasi.
+    end note
+    Asupan -> Asupan : hitungTotalHarian()
     Asupan --> U : Total harian
 
+    Asupan -> Asupan : melebihiBatas()
     opt total melebihi batas
         Asupan --> U : Peringatan
     end
-
-    Asupan ->> Sinkron : Sinkronkan
-    note right of Sinkron
-      Pemanggil tidak menunggu.
-      Lihat sequence Sinkronisasi.
-    end note
 end
 @enduml

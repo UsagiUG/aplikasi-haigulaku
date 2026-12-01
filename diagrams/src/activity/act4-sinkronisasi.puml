@@ -3,18 +3,19 @@ skinparam dpi 150
 skinparam shadowing false
 title act Sinkronkan Data
 start
-if (Ada data yang belum\ndicadangkan?) then (tidak)
-  stop
-endif
-if (Ada internet?) then (tidak)
-  :Tunda sampai online;
-  stop
-endif
-:Kirim data ke server;
-if (Server menerima?) then (ya)
-  :Tandai sudah dicadangkan;
-else (tidak)
-  :Coba lagi nanti;
-endif
+:Perubahan tersimpan di perangkat\n(entri baru, penghapusan, atau batas);
+repeat
+  if (Ada internet?) then (ya)
+    :Kirim perubahan ke cloud;
+  else (tidak)
+    :Tunda sampai online;
+  endif
+repeat while (Cloud sudah menerima?) is (belum, coba lagi otomatis) not (sudah)
+:Perangkat lain yang sedang terbuka\nmenerima perubahan;
 stop
+floating note right
+  Berjalan otomatis, tanpa pemberitahuan
+  ke pengguna. Pencatatan tidak menunggu
+  alur ini selesai.
+end note
 @enduml

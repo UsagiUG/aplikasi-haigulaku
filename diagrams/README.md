@@ -20,7 +20,8 @@ Use case diagram menggambarkan fitur apa saja yang dapat digunakan oleh pengguna
 - **Lihat Dashboard Total Harian**: melihat total asupan hari ini.
 - **Lihat Histori Asupan**: melihat riwayat pencatatan. Dari sini pengguna dapat memilih **Hapus Entri Histori**.
 - **Atur Batas Asupan Harian**: menentukan batas asupan per hari.
-- **Sinkronkan Data**: berjalan otomatis setelah pencatatan, penghapusan, atau perubahan batas, tanpa dipicu langsung oleh pengguna.
+- **Sinkronkan Data**: berjalan otomatis dua arah, tanpa dipicu langsung oleh pengguna: mengirim perubahan ke cloud (Firebase) setelah pencatatan, penghapusan, atau perubahan batas, dan menerima perubahan dari perangkat lain selama aplikasi terbuka.
+- **Pulihkan Data**: setelah login, data akun di cloud terbaca ke perangkat, dengan mekanisme yang sama seperti menerima perubahan.
 
 Pengguna dapat membatalkan proses dan kembali ke halaman utama kapan saja.
 ## Activity Diagram
@@ -99,13 +100,12 @@ Alur ketika pengguna menghapus entri dari riwayat asupan:
 ### Sinkronkan Data
 File: `act4-sinkronisasi.png`
 
-Alur pencadangan data ke server. Alur ini berjalan otomatis, tidak dipicu langsung oleh pengguna:
-1. Sistem memeriksa apakah ada data yang belum dicadangkan. Jika tidak ada, alur langsung selesai.
-2. Jika ada, sistem memeriksa koneksi internet. Jika tidak ada internet, sinkronisasi ditunda sampai perangkat kembali online.
-3. Jika ada internet, sistem mengirim data ke server.
-4. Jika server **menerima** data, sistem menandai data tersebut sudah dicadangkan.
-5. Jika server **tidak menerima** data, sistem akan mencoba lagi nanti.
-6. Alur selesai.
+Alur pencadangan data ke cloud (Firebase). Alur ini berjalan otomatis, tidak dipicu langsung oleh pengguna, dan pencatatan tidak menunggu alur ini selesai:
+1. Perubahan (entri baru, penghapusan, atau perubahan batas) tersimpan di perangkat.
+2. Sistem memeriksa koneksi internet. Jika ada internet, perubahan dikirim ke cloud. Jika tidak ada, pengiriman ditunda sampai perangkat kembali online.
+3. Selama cloud belum menerima perubahan, sistem mencoba lagi secara otomatis.
+4. Setelah cloud menerima, perangkat lain milik akun yang sama yang sedang terbuka menerima perubahan itu.
+5. Alur selesai. Pengguna tidak menerima pemberitahuan.
 
 ## Class Diagram
 File: `img/class/class-catatan.png`
@@ -115,9 +115,9 @@ Class diagram menggambarkan struktur class pada aplikasi HaiGulaku beserta hubun
 ### Domain
 Berisi class data utama aplikasi:
 - **Akun**: data akun pengguna (ID Google dan email). Satu akun **mencatat** banyak CatatanAsupan dan **memiliki** satu Pengaturan.
-- **CatatanAsupan**: satu entri asupan, berisi tanggal, nama makanan, jumlah karbohidrat, sumber input, waktu diubah/dihapus, dan status sinkronisasi.
+- **CatatanAsupan**: satu entri asupan, berisi id, tanggal, nama makanan, jumlah karbohidrat, dan sumber input.
 - **SumberInput** (enum): cara asupan dicatat, yaitu `BARCODE`, `OCR`, `MENU`, atau `MANUAL`.
-- **Pengaturan**: batas asupan harian pengguna, berisi jenis batas, nilai batas, dan status sinkronisasi.
+- **Pengaturan**: batas asupan harian pengguna, berisi jenis batas dan nilai batas.
 - **JenisBatas** (enum): `STANDAR` atau `KUSTOM`.
 - **Menu**: data menu makanan, berisi nama, kandungan karbohidrat, ukuran porsi, dan keterangan.
 - **DataGiziSementara**: data gizi hasil scan barcode atau baca label, sebelum dikonfirmasi pengguna.
@@ -126,22 +126,22 @@ Berisi class data utama aplikasi:
 Berisi layanan yang berjalan di perangkat pengguna:
 - **LayananAsupan**: layanan inti untuk mencatat asupan, menghitung karbohidrat, mengambil histori, menghapus entri, menghitung total harian, memeriksa apakah melebihi batas, dan mengatur batas.
 - **LayananMenu**: mencari menu berdasarkan kata kunci.
-- **LayananProduk**: mengambil data produk berdasarkan barcode (melalui Open Food Facts) dan membaca label gizi dari foto (melalui LayananOCR di server).
-- **LayananSinkronisasi**: menyinkronkan data ke server dan memulihkan data.
-- **LayananAkun**: menangani login dan memperbarui sesi (melalui Google dan LayananAkun di server).
-- **PenyimpananLokal**: menyimpan data di perangkat, seperti entri asupan, menu, dan pengaturan, termasuk entri yang belum dicadangkan.
+- **LayananProduk**: mengambil data produk berdasarkan barcode (melalui Open Food Facts) dan membaca label gizi dari foto (melalui LayananOCR di server, dengan sesi dari LayananAkun).
+- **LayananAkun**: menangani login dan memperbarui sesi (melalui Google dan Firebase). Setelah login, LayananAkun meminta PenyimpananLokal mulai menerima data akun dari Firebase (Pulihkan Data).
+- **PenyimpananLokal**: menyimpan data di perangkat, seperti entri asupan, menu, dan pengaturan. PenyimpananLokal mengirim perubahan ke Firebase dan menerima perubahan dari Firebase.
 
 ### Server
-Berisi layanan yang berjalan di server:
+Berisi layanan yang berjalan di server OCR:
 - **LayananOCR**: membaca label gizi dari foto.
-- **LayananAkun**: memverifikasi login pengguna.
-- **LayananSinkronisasi**: menerima entri dan pengaturan dari aplikasi, serta mengirim kembali data akun saat pemulihan data.
-- **PenyimpananServer**: menyimpan akun, entri asupan, dan pengaturan di server.
+- **LayananAkun**: memverifikasi login pengguna sebelum OCR dijalankan (melalui Google).
+
+Server tidak menyimpan data pengguna.
 
 ### Eksternal
 Layanan pihak luar yang digunakan aplikasi:
 - **Google**: untuk autentikasi dan verifikasi login.
 - **Open Food Facts**: untuk mencari data produk berdasarkan barcode.
+- **Firebase**: untuk login aplikasi dan penyimpanan cloud data pengguna (entri asupan dan pengaturan), terpisah per akun.
 
 ## Sequence Diagram
 
@@ -150,64 +150,59 @@ Sequence diagram menggambarkan urutan komunikasi antara pengguna dan layanan-lay
 ### Login dengan Google dan Pemulihan Data
 File: `sequence_login_pemulihan_layanan.png`
 
-Pihak yang terlibat: Pengguna, LayananAkun (aplikasi), Google, LayananAkun (server), LayananSinkronisasi (aplikasi), dan LayananSinkronisasi (server).
+Pihak yang terlibat: Pengguna, LayananAkun (aplikasi), Google, Firebase, dan PenyimpananLokal.
 
-1. Pengguna memilih login dengan Google. LayananAkun (aplikasi) meminta login ke Google dan menerima hasilnya.
+1. Pengguna memilih login dengan Google. LayananAkun (aplikasi) meminta autentikasi ke Google dan menerima hasilnya.
 2. Jika login gagal atau tidak ada internet, pengguna diberi tahu dan dapat mencoba lagi.
-3. Jika login berhasil, LayananAkun (aplikasi) meminta verifikasi akun ke LayananAkun (server). Setelah akun terverifikasi, pengguna diberi tahu bahwa login berhasil.
-4. Setelah login, pemulihan data berjalan otomatis. LayananSinkronisasi (aplikasi) meminta data akun ke LayananSinkronisasi (server).
-5. Jika akun sudah punya data, server mengirim riwayat asupan dan pengaturan, lalu aplikasi menyimpannya di perangkat. Jika akun belum punya data, server memberi tahu bahwa tidak ada data.
+3. Jika login berhasil, LayananAkun (aplikasi) masuk ke Firebase dengan hasil login dari Google, lalu pengguna diberi tahu bahwa login berhasil.
+4. Setelah login, pemulihan data berjalan otomatis. LayananAkun meminta PenyimpananLokal menerima perubahan, dan PenyimpananLokal mendengarkan perubahan data akun di Firebase.
+5. Jika akun sudah punya data, Firebase mengirim riwayat asupan dan pengaturan, lalu data disimpan di perangkat. Jika akun belum punya data, tidak ada data yang dikirim.
 
 ### Catat Asupan Karbohidrat (Scan Barcode)
 File: `sequence_catat_asupan_barcode_layanan.png`
 
-Pihak yang terlibat: Pengguna, LayananProduk, Open Food Facts, LayananOCR (server), LayananAsupan, dan LayananSinkronisasi (aplikasi).
+Pihak yang terlibat: Pengguna, LayananProduk, Open Food Facts, LayananAkun (aplikasi), LayananOCR (server), LayananAsupan, dan PenyimpananLokal.
 
 1. Pengguna memindai barcode melalui LayananProduk.
 2. Jika tidak ada internet, pengguna diberi tahu dan dapat mencoba lagi.
 3. Jika ada internet, LayananProduk mencari produk di Open Food Facts.
    - Jika produk ditemukan, Open Food Facts mengirim data produk.
-   - Jika produk tidak ditemukan atau Open Food Facts gagal, LayananProduk meminta pengguna memotret label gizi. Foto dikirim ke LayananOCR (server), yang mengembalikan hasil bacaan.
+   - Jika produk tidak ditemukan atau Open Food Facts gagal, LayananProduk meminta pengguna memotret label gizi. LayananProduk memperbarui sesi melalui LayananAkun, lalu mengirim foto ke LayananOCR (server), yang mengembalikan hasil bacaan.
 4. LayananProduk menampilkan data karbohidrat, lalu pengguna memasukkan jumlah dan mengonfirmasi.
-5. LayananProduk meminta LayananAsupan mencatat asupan. LayananAsupan menghitung karbohidrat, menyimpan entri, memperbarui total, lalu menampilkan total harian kepada pengguna.
-6. Jika total melebihi batas, pengguna menerima peringatan.
-7. LayananAsupan meminta LayananSinkronisasi menyinkronkan data. Proses ini berjalan tanpa ditunggu (lihat bagian Sinkronisasi).
+5. LayananProduk meminta LayananAsupan mencatat asupan. LayananAsupan menghitung karbohidrat dan menyimpan entri di PenyimpananLokal tanpa menunggu balasan cloud (lihat bagian Sinkronisasi).
+6. LayananAsupan menghitung total harian dan menampilkannya kepada pengguna. Jika total melebihi batas, pengguna menerima peringatan.
 
 ### Catat Asupan Karbohidrat (Cari Menu)
 File: `sequence_cari_menu_layanan.png`
 
-Pihak yang terlibat: Pengguna, LayananMenu, LayananAsupan, dan LayananSinkronisasi (aplikasi).
+Pihak yang terlibat: Pengguna, LayananMenu, LayananAsupan, dan PenyimpananLokal.
 
-1. Pengguna mencari menu melalui LayananMenu dan menerima daftar hasil. Data menu tersedia di perangkat, sehingga pencarian dapat dilakukan tanpa internet.
+1. Pengguna mencari menu melalui LayananMenu. LayananMenu mencari di PenyimpananLokal dan menampilkan daftar hasil. Data menu tersedia di perangkat, sehingga pencarian dapat dilakukan tanpa internet.
 2. Pengguna memilih satu menu, lalu LayananMenu menampilkan halaman detail menu.
 3. Pengguna memasukkan jumlah dan mengonfirmasi.
-4. LayananMenu meminta LayananAsupan mencatat asupan. LayananAsupan menghitung karbohidrat, menyimpan entri, memperbarui total, lalu menampilkan total harian kepada pengguna.
-5. Jika total melebihi batas, pengguna menerima peringatan.
-6. LayananAsupan meminta LayananSinkronisasi menyinkronkan data. Proses ini berjalan tanpa ditunggu.
+4. LayananMenu meminta LayananAsupan mencatat asupan. LayananAsupan menghitung karbohidrat dan menyimpan entri di PenyimpananLokal tanpa menunggu balasan cloud.
+5. LayananAsupan menghitung total harian dan menampilkannya kepada pengguna. Jika total melebihi batas, pengguna menerima peringatan.
 
 ### Hapus Entri Histori
 File: `sequence_hapus_entri_layanan.png`
 
-Pihak yang terlibat: Pengguna, LayananAsupan, dan LayananSinkronisasi (aplikasi).
+Pihak yang terlibat: Pengguna, LayananAsupan, dan PenyimpananLokal.
 
-1. Pengguna membuka histori dan menerima daftar entri, dengan entri terbaru di bagian atas.
+1. Pengguna membuka histori. LayananAsupan mengambil semua entri dari PenyimpananLokal dan menampilkannya, dengan entri terbaru di bagian atas.
 2. Pengguna memilih entri yang ingin dihapus. LayananAsupan meminta konfirmasi, lalu pengguna mengonfirmasi penghapusan.
-3. LayananAsupan menghapus entri dan memperbarui total harian, lalu menampilkan total dan status batas yang sudah diperbarui.
-4. LayananAsupan meminta LayananSinkronisasi menyinkronkan data. Proses ini berjalan tanpa ditunggu.
+3. LayananAsupan menghapus entri di PenyimpananLokal. Entri dihapus seluruhnya, tanpa tanda terhapus, dan LayananAsupan tidak menunggu balasan cloud.
+4. LayananAsupan menghitung ulang total harian dan status batas, lalu menampilkannya kepada pengguna.
 
-### Sinkronisasi (Kirim ke Server)
+### Sinkronisasi (lewat Firebase)
 File: `seq-sinkronisasi-layanan.png`
 
-Pihak yang terlibat: LayananAsupan, LayananSinkronisasi (aplikasi), PenyimpananLokal, LayananAkun (aplikasi), LayananSinkronisasi (server), dan PenyimpananServer.
+Pihak yang terlibat: LayananAsupan, PenyimpananLokal (perangkat ini), Firebase, dan PenyimpananLokal (perangkat lain).
 
-1. Sinkronisasi dipicu oleh LayananAsupan setelah pengguna mencatat asupan, menghapus entri, atau mengatur batas. Pemanggil tidak menunggu proses ini selesai.
-2. LayananSinkronisasi (aplikasi) mengambil entri yang belum tercadangkan (termasuk entri yang dihapus) dan pengaturan dari PenyimpananLokal.
-3. Jika tidak ada data yang belum tercadangkan, proses selesai.
-4. Jika ada data yang belum tercadangkan tetapi tidak ada internet, sinkronisasi ditunda dan dicoba lagi nanti.
-5. Jika ada internet, LayananSinkronisasi memperbarui sesi melalui LayananAkun (aplikasi).
-6. Jika ada entri yang belum tercadangkan, entri dikirim ke LayananSinkronisasi (server) dan disimpan di PenyimpananServer. Jika data yang sama sudah ada di server, data yang lebih baru yang dipakai.
-7. Jika ada perubahan batas yang belum tercadangkan, pengaturan dikirim ke server dan disimpan di PenyimpananServer.
-8. Jika server menerima data, entri dan pengaturan ditandai sudah tercadangkan di PenyimpananLokal. Jika server gagal menerima, sinkronisasi dicoba lagi nanti.
+1. Sejak aplikasi dibuka dan pengguna sudah login, PenyimpananLokal di perangkat lain mendengarkan perubahan di Firebase.
+2. LayananAsupan menyimpan entri, menghapus entri, atau menyimpan pengaturan di PenyimpananLokal (perangkat ini), lalu langsung melanjutkan tanpa menunggu balasan cloud.
+3. Jika tidak ada internet, pengiriman ditunda sampai perangkat online.
+4. Jika ada internet, PenyimpananLokal mengirim perubahan ke Firebase. Penghapusan menghapus entri seluruhnya. Untuk batas harian, perubahan yang terakhir sampai di cloud yang dipakai.
+5. Jika cloud menerima dan aplikasi di perangkat lain sedang terbuka dan online, perangkat lain menerima perubahan itu. Jika cloud gagal menerima, pengiriman dicoba lagi otomatis.
 
 ## Component Diagram
 File: folder `img/component/`
@@ -215,34 +210,35 @@ File: folder `img/component/`
 Component diagram menggambarkan komponen-komponen penyusun aplikasi HaiGulaku, ketergantungan antar-komponen, dan antarmuka (interface) yang digunakan untuk berkomunikasi dengan server dan layanan eksternal.
 
 **Aplikasi (Android)** terdiri dari:
-- **LayananProduk**: menggunakan antarmuka *Data produk* dari Open Food Facts dan antarmuka *Pengenalan label* dari LayananOCR di server. Hasilnya diteruskan ke LayananAsupan.
+- **LayananProduk**: menggunakan antarmuka *Data produk* dari Open Food Facts dan antarmuka *Pengenalan label* dari LayananOCR di server, serta LayananAkun untuk sesi. Hasilnya diteruskan ke LayananAsupan.
 - **LayananMenu**: mengambil data menu dari PenyimpananLokal, lalu meneruskan asupan ke LayananAsupan.
-- **LayananAsupan**: menyimpan data ke PenyimpananLokal dan memicu LayananSinkronisasi.
-- **LayananSinkronisasi**: mengambil data dari PenyimpananLokal, menggunakan LayananAkun untuk sesi, dan mengirim data melalui antarmuka *Sinkronisasi data* ke server.
-- **LayananAkun**: menggunakan antarmuka *Login Google* dari Google dan antarmuka *Verifikasi akun* dari LayananAkun di server.
-- **PenyimpananLokal**: penyimpanan data di perangkat.
+- **LayananAsupan**: menyimpan dan menghapus data di PenyimpananLokal.
+- **LayananAkun**: menggunakan antarmuka *Login Google* dari Google dan antarmuka *Login Firebase* dari Firebase, lalu meminta PenyimpananLokal menerima data akun setelah login.
+- **PenyimpananLokal**: penyimpanan data di perangkat. Menggunakan antarmuka *Data pengguna* dari Firebase untuk mengirim dan menerima perubahan.
 
 **Server** terdiri dari:
-- **LayananOCR**: menyediakan antarmuka *Pengenalan label*.
-- **LayananSinkronisasi**: menyediakan antarmuka *Sinkronisasi data*.
-- **LayananAkun**: menyediakan antarmuka *Verifikasi akun*.
-- **PenyimpananServer**: penyimpanan data di server, digunakan oleh LayananAkun dan LayananSinkronisasi.
+- **LayananOCR**: menyediakan antarmuka *Pengenalan label*, dan memeriksa login melalui LayananAkun.
+- **LayananAkun**: menggunakan antarmuka *Verifikasi login* dari Google.
 
 **Layanan eksternal:**
 - **Open Food Facts**: menyediakan antarmuka *Data produk*.
-- **Google**: menyediakan antarmuka *Login Google*.
+- **Google**: menyediakan antarmuka *Login Google* dan *Verifikasi login*.
+- **Firebase**: menyediakan antarmuka *Login Firebase* dan *Data pengguna*.
 
 ## Deployment Diagram
 File: folder `img/deployment/`
 
-Deployment diagram menggambarkan tempat setiap komponen dijalankan. Sistem terdiri dari empat node:
+Deployment diagram menggambarkan tempat setiap komponen dijalankan. Sistem terdiri dari lima node:
 
-1. **Perangkat Android**: menjalankan LayananProduk, LayananMenu, LayananAsupan, LayananAkun, LayananSinkronisasi, dan PenyimpananLokal.
-2. **Server**: menjalankan LayananOCR, LayananAkun, LayananSinkronisasi, dan PenyimpananServer.
+1. **Perangkat Android**: menjalankan LayananProduk, LayananMenu, LayananAsupan, LayananAkun, dan PenyimpananLokal.
+2. **Server OCR**: menjalankan LayananOCR dan LayananAkun.
 3. **Layanan eksternal Open Food Facts**: menyediakan data produk.
 4. **Layanan eksternal Google**: menyediakan layanan login.
+5. **Layanan eksternal Firebase**: menyediakan login aplikasi dan penyimpanan cloud data pengguna.
 
 Hubungan antar-node:
-- Perangkat Android ↔ Server: untuk pengenalan label, verifikasi akun, dan sinkronisasi data.
+- Perangkat Android ↔ Server OCR: untuk pengenalan label.
 - Perangkat Android ↔ Open Food Facts: untuk mengambil data produk.
 - Perangkat Android ↔ Google: untuk login.
+- Perangkat Android ↔ Firebase: untuk login dan penyimpanan data pengguna. Sinkronisasi berjalan langsung antara aplikasi dan Firebase, tidak lewat server.
+- Server OCR ↔ Google: untuk memverifikasi login sebelum OCR.

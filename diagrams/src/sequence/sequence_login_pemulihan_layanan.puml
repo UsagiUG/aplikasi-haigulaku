@@ -17,29 +17,32 @@ sequenceDiagram {
 actor "Pengguna" as U
 participant "LayananAkun\n(aplikasi)" as AkunApp
 participant "Google" as G
-participant "LayananAkun\n(server)" as AkunSvr
-participant "LayananSinkronisasi\n(aplikasi)" as SinkronApp
-participant "LayananSinkronisasi\n(server)" as SinkronSvr
+participant "Firebase" as FB
+participant "PenyimpananLokal" as PL
 
 U -> AkunApp : Login dengan Google
-AkunApp -> G : Minta login
+AkunApp -> G : autentikasi()
 G --> AkunApp : Hasil login
 
 alt login gagal / tidak ada internet
     AkunApp --> U : Beritahu gagal\n(dapat mencoba lagi)
 else login berhasil
-    AkunApp -> AkunSvr : Verifikasi akun
-    AkunSvr --> AkunApp : Akun terverifikasi
+    AkunApp -> FB : masuk()
+    FB --> AkunApp : Akun
     AkunApp --> U : Login berhasil
 
-    [-> SinkronApp : Pulihkan data\n(otomatis setelah login)
-    SinkronApp -> SinkronSvr : Minta data akun
+    AkunApp -> PL : terimaPerubahan()
+    note right of AkunApp
+      Pulihkan Data berjalan otomatis
+      setelah login.
+    end note
+    PL -> FB : dengarkanPerubahan()
 
     alt akun sudah punya data
-        SinkronSvr --> SinkronApp : Riwayat asupan dan pengaturan
-        SinkronApp -> SinkronApp : Simpan data di perangkat
+        FB --> PL : Riwayat asupan dan pengaturan
+        PL -> PL : Simpan data di perangkat
     else akun belum punya data
-        SinkronSvr --> SinkronApp : Tidak ada data
+        FB --> PL : Tidak ada data
     end
 end
 @enduml

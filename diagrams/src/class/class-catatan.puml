@@ -29,16 +29,11 @@ package "Domain" {
     -namaMakanan: String
     -jumlahKarbohidrat: float
     -sumberInput: SumberInput
-    -diubahPada: DateTime
-    -dihapusPada: DateTime
-    -tersinkron: boolean
   }
 
   class Pengaturan {
     -jenisBatas: JenisBatas
     -nilaiBatas: float
-    -diubahPada: DateTime
-    -tersinkron: boolean
   }
 
   class Menu {
@@ -80,19 +75,15 @@ package "Aplikasi" {
     +perbaruiSesi(): boolean
   }
 
-  class "LayananSinkronisasi" as AppLayananSinkronisasi {
-    +sinkronkan()
-    +pulihkanData()
-  }
-
   class PenyimpananLokal {
     +simpanEntri(entri: CatatanAsupan)
-    +ambilEntriAktif(tanggal: Date): List<CatatanAsupan>
+    +ambilEntri(tanggal: Date): List<CatatanAsupan>
+    +ambilSemuaEntri(): List<CatatanAsupan>
     +hapusEntri(id: String)
-    +ambilEntriBelumTercadangkan(): List<CatatanAsupan>
     +cariMenu(kataKunci: String): List<Menu>
     +ambilPengaturan(): Pengaturan
     +simpanPengaturan(p: Pengaturan)
+    +terimaPerubahan(akun: Akun)
   }
 }
 
@@ -104,20 +95,6 @@ package "Server" {
   class "LayananAkun" as SrvLayananAkun {
     +verifikasiLogin(bukti: String): Akun
   }
-
-  class "LayananSinkronisasi" as SrvLayananSinkronisasi {
-    +terimaEntri(akun: Akun, entri: List<CatatanAsupan>)
-    +terimaPengaturan(akun: Akun, pengaturan: Pengaturan)
-    +ambilDataAkun(akun: Akun)
-  }
-
-  class PenyimpananServer {
-    +simpanAkun(akun: Akun)
-    +simpanEntri(akun: Akun, entri: CatatanAsupan)
-    +ambilEntri(akun: Akun): List<CatatanAsupan>
-    +simpanPengaturan(akun: Akun, p: Pengaturan)
-    +ambilPengaturan(akun: Akun): Pengaturan
-  }
 }
 
 package "Eksternal" {
@@ -128,6 +105,14 @@ package "Eksternal" {
   class Google <<eksternal>> {
     +autentikasi()
     +verifikasi(bukti: String)
+  }
+
+  class Firebase <<eksternal>> {
+    +masuk(bukti: String): Akun
+    +simpanEntri(akun: Akun, entri: CatatanAsupan)
+    +hapusEntri(akun: Akun, id: String)
+    +simpanPengaturan(akun: Akun, p: Pengaturan)
+    +dengarkanPerubahan(akun: Akun)
   }
 }
 
@@ -141,28 +126,24 @@ Pengaturan --> JenisBatas
 LayananAsupan ..> PenyimpananLokal
 LayananAsupan ..> CatatanAsupan
 LayananAsupan ..> Pengaturan
-LayananAsupan ..> AppLayananSinkronisasi
 LayananMenu ..> PenyimpananLokal
+LayananMenu ..> LayananAsupan
 LayananMenu ..> Menu
+LayananProduk ..> LayananAsupan
 LayananProduk ..> OFF
 LayananProduk ..> AppLayananAkun
 LayananProduk ..> DataGiziSementara
 LayananProduk ..> LayananOCR
 AppLayananAkun ..> Google
-AppLayananAkun ..> SrvLayananAkun
-AppLayananSinkronisasi ..> AppLayananAkun
-AppLayananSinkronisasi ..> PenyimpananLokal
-AppLayananSinkronisasi ..> SrvLayananSinkronisasi
+AppLayananAkun ..> Firebase
+AppLayananAkun ..> PenyimpananLokal
 PenyimpananLokal ..> CatatanAsupan
 PenyimpananLokal ..> Pengaturan
 PenyimpananLokal ..> Menu
+PenyimpananLokal ..> Firebase
 
 ' Server
 LayananOCR ..> DataGiziSementara
+LayananOCR ..> SrvLayananAkun
 SrvLayananAkun ..> Google
-SrvLayananAkun ..> PenyimpananServer
-SrvLayananSinkronisasi ..> PenyimpananServer
-PenyimpananServer ..> Akun
-PenyimpananServer ..> CatatanAsupan
-PenyimpananServer ..> Pengaturan
 @enduml
