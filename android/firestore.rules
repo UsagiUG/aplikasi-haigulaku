@@ -47,7 +47,7 @@ service cloud.firestore {
     match /pengguna/{uid}/pengaturan/batas {
       allow read: if pemilik(uid);
       allow create, update: if pemilik(uid) && batasSah(request.resource.data);
-      allow delete: if false;
+      allow delete: if pemilik(uid);
     }
 
     // Selain itu semua ditolak (bawaan Firestore bila tidak ada aturan yang cocok).
