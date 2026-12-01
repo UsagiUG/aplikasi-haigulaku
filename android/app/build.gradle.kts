@@ -6,7 +6,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
-    id("com.google.devtools.ksp")
+    id("com.google.gms.google-services")
 }
 
 android {
@@ -23,23 +23,14 @@ android {
         // Alamat server (spike-ocr di Azure). Diisi di gradle.properties: haigulaku.serverUrl=https://...
         val server = providers.gradleProperty("haigulaku.serverUrl").getOrElse("")
         buildConfigField("String", "SERVER_URL", "\"$server\"")
-        // Alamat server sinkronisasi (spike-sync). Wajib diisi: server OCR tidak dipakai sebagai pengganti (K-24),
-        // karena kiriman sinkronisasi ke server OCR dibalas 404 tanpa pemberitahuan dan tertahan di antrean HP.
-        val serverSync = providers.gradleProperty("haigulaku.syncUrl").getOrElse("").trim()
-        if (serverSync.isEmpty()) {
-            throw GradleException(
-                "haigulaku.syncUrl di gradle.properties masih kosong. Isi dengan alamat server sinkronisasi " +
-                    "(spike-sync), tanpa garis miring di akhir. Bila kedua server digabung, isi sama dengan haigulaku.serverUrl."
-            )
-        }
-        buildConfigField("String", "SYNC_URL", "\"$serverSync\"")
         // Versi build yang tampil di dashboard: hash commit terakhir yang mengubah folder android (+ "*" bila ada perubahan
         // yang belum di-commit) dan jam build. "dev" bila git tidak tersedia.
         buildConfigField("String", "GIT_HASH", "\"${versiGit()}\"")
         val jamBuild = LocalDateTime.now()
             .format(DateTimeFormatter.ofPattern("d MMM HH.mm", Locale.forLanguageTag("id-ID")))
         buildConfigField("String", "WAKTU_BUILD", "\"$jamBuild\"")
-        // Client ID Web Google (sama dengan GOOGLE_CLIENT_ID di server). Diisi di gradle.properties.
+        // Client ID Web Google (sama dengan GOOGLE_CLIENT_ID di server OCR). Diisi di gradle.properties.
+        // Token Google dengan Client ID ini dipakai untuk login ke Firebase dan untuk POST /ocr (K-25).
         val clientId = providers.gradleProperty("haigulaku.googleClientIdWeb").getOrElse("")
         buildConfigField("String", "GOOGLE_CLIENT_ID_WEB", "\"$clientId\"")
     }
@@ -90,13 +81,20 @@ dependencies {
     // Pembaca barcode di HP (model ikut dalam aplikasi, tidak perlu internet).
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
 
-    implementation("androidx.room:room-runtime:2.7.1")
-    implementation("androidx.room:room-ktx:2.7.1")
-    ksp("androidx.room:room-compiler:2.7.1")
+    // Firebase (K-25): login (Authentication) dan penyimpanan (Firestore, termasuk cache offline di HP).
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+    implementation("com.google.firebase:firebase-auth")
+    implementation("com.google.firebase:firebase-firestore")
+    // await() untuk menunggu login Firebase selesai. Penyimpanan entri tidak memakai await (K-25).
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
+    // Firebase membawa Guava hanya saat aplikasi berjalan, dan mengganti listenablefuture dengan versi kosong.
+    // Akibatnya CameraX (ListenableFuture) gagal dikompilasi. Guava dipakai juga saat kompilasi, dengan versi yang sama.
+    implementation("com.google.guava:guava:32.1.3-android")
 
     testImplementation("junit:junit:4.13.2")
     // org.json asli untuk unit test (versi di android.jar hanya kerangka kosong).
     testImplementation("org.json:json:20240303")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
 }
 
 /** Hash commit terakhir yang mengubah folder android; ditambah "*" bila ada perubahan yang belum di-commit. */

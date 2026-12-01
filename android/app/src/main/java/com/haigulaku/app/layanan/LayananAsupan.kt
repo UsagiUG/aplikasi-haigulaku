@@ -7,16 +7,8 @@ import com.haigulaku.app.data.PenyimpananLokal
 import com.haigulaku.app.data.SumberInput
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.util.UUID
-
-/** Zona waktu HP saat ini dalam bentuk "+07:00" (K-23). UTC ditulis "+00:00", bukan "Z". */
-fun zonaWaktuSekarang(): String {
-    val offset = ZoneId.systemDefault().rules.getOffset(Instant.now())
-    return if (offset.totalSeconds == 0) "+00:00" else offset.id.take(6)
-}
 
 data class RingkasanHarian(
     val tanggal: LocalDate,
@@ -31,32 +23,32 @@ data class RingkasanHarian(
 
 /**
  * Pencatatan, total harian, peringatan, histori, hapus entri, dan batas harian.
- * Setiap perubahan disimpan lokal dulu, lalu sinkronisasi dipicu tanpa menunggu (K-04).
+ *
+ * Setiap perubahan disimpan ke [PenyimpananLokal] tanpa menunggu balasan cloud (K-25).
+ * Pengiriman ke cloud dan penerimaan dari perangkat lain diurus Firestore.
+ * Data diperiksa dulu dengan batas yang sama dengan aturan keamanan (K-26), karena tulisan
+ * yang ditolak Firestore dibatalkan di HP tanpa pesan.
  */
 class LayananAsupan(
     private val penyimpanan: PenyimpananLokal,
-    private val sinkronisasi: LayananSinkronisasi,
     private val jam: () -> Long = System::currentTimeMillis,
     private val hariIni: () -> LocalDate = LocalDate::now,
-    private val zonaWaktu: () -> String = ::zonaWaktuSekarang,
+    private val buatId: () -> String = { UUID.randomUUID().toString() },
 ) {
 
-    suspend fun catatAsupan(namaMakanan: String?, karbohidratG: Double, sumber: SumberInput) {
-        require(karbohidratG > 0) { "Karbohidrat harus lebih dari 0" }
-        val sekarang = jam()
+    /** Mencatat satu entri. [karbohidratG] harus 0 sampai 1000 g (K-27). */
+    fun catatAsupan(namaMakanan: String?, karbohidratG: Double, sumber: SumberInput) {
+        require(AturanBatas.gramEntriSah(karbohidratG)) { "Karbohidrat harus 0 sampai 1000 g" }
         penyimpanan.simpanEntri(
             CatatanAsupan(
-                id = UUID.randomUUID().toString(),
+                id = buatId(),
                 tanggal = hariIni().toString(),
-                namaMakanan = namaMakanan?.trim()?.takeIf { it.isNotEmpty() },
+                namaMakanan = AturanBatas.rapikanNama(namaMakanan),
                 karbohidratG = karbohidratG,
                 sumber = sumber,
-                dibuatPada = sekarang,
-                diubahPada = sekarang,
-                zonaWaktu = zonaWaktu(),
+                dibuatPada = jam(),
             )
         )
-        sinkronisasi.kirimPerubahan()
     }
 
     fun ringkasanHariIni(): Flow<RingkasanHarian> {
@@ -77,25 +69,21 @@ class LayananAsupan(
 
     fun histori(): Flow<List<CatatanAsupan>> = penyimpanan.semuaEntri()
 
-    /** Jumlah catatan yang ditolak server dan hanya tersimpan di HP ini. */
-    fun jumlahDitolakServer(): Flow<Int> = penyimpanan.jumlahDitolakServer()
-
-    suspend fun hapusEntri(id: String) {
-        if (penyimpanan.tandaiTerhapus(id, jam()) > 0) sinkronisasi.kirimPerubahan()
-    }
+    /** Menghapus entri. Tidak bisa dibatalkan (K-25), jadi layar meminta konfirmasi dulu. */
+    fun hapusEntri(id: String) = penyimpanan.hapusEntri(id)
 
     fun pengaturan(): Flow<Pengaturan?> = penyimpanan.pengaturan()
 
-    suspend fun aturBatas(jenis: JenisBatas, nilaiKustomG: Double?) {
-        if (jenis == JenisBatas.KUSTOM) require(nilaiKustomG != null && nilaiKustomG > 0) { "Batas harus lebih dari 0" }
+    /** Batas kustom harus lebih dari 0 sampai 1000 g (bagian 4 spec, K-26). */
+    fun aturBatas(jenis: JenisBatas, nilaiKustomG: Double?) {
+        if (jenis == JenisBatas.KUSTOM) {
+            require(nilaiKustomG != null && AturanBatas.gramBatasSah(nilaiKustomG)) { "Batas harus lebih dari 0 sampai 1000 g" }
+        }
         penyimpanan.simpanPengaturan(
             Pengaturan(
                 jenisBatas = jenis,
                 nilaiKustomG = if (jenis == JenisBatas.KUSTOM) nilaiKustomG else null,
-                diubahPada = jam(),
-                tersinkron = false,
             )
         )
-        sinkronisasi.kirimPerubahan()
     }
 }

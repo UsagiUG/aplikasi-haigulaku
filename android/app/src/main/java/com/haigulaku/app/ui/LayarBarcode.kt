@@ -75,6 +75,8 @@ fun LayarBarcode(
 ) {
     var tahap by remember { mutableStateOf<TahapBarcode>(TahapBarcode.Memindai) }
     val scope = rememberCoroutineScope()
+    // Bangunkan server OCR tanpa menunggu: bila barcode tidak ditemukan, foto label gizi dikirim ke sana (K-25).
+    LaunchedEffect(Unit) { produk.bangunkanServer() }
 
     fun cari(kode: String) {
         tahap = TahapBarcode.Mencari(kode)
@@ -103,7 +105,6 @@ fun LayarBarcode(
                         fotoUlang = { tahap = TahapBarcode.Memindai },
                         teksUlang = "Salah, scan ulang",
                         catatan = "Barcode: ${t.kode}",
-                        kembaliKeBeranda = tersimpan,
                     )
                     // Produk tidak ditemukan atau database gagal: lanjut ke OCR (bagian 4 spec).
                     // Pengguna diberi tahu dulu, dan scan label gizi menjadi pilihan utama.

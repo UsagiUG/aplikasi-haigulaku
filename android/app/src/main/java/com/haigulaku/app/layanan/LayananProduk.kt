@@ -1,7 +1,10 @@
 package com.haigulaku.app.layanan
 
 import com.haigulaku.app.data.DataGiziSementara
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.IOException
@@ -38,7 +41,32 @@ class LayananProduk(
     private val alamatServer: String,
     /** Mengambil token login untuk server; null bila belum login (tahap login belum dibuat). */
     private val ambilToken: suspend () -> String? = { null },
+    /** Tempat ping /health berjalan; tidak ikut dibatalkan saat layar ditutup. */
+    private val cakupan: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val jam: () -> Long = System::currentTimeMillis,
+    private val ping: (String) -> Unit = ::getHealth,
 ) {
+    @Volatile private var pingTerakhirMs: Long? = null
+
+    /**
+     * Membangunkan server OCR saat layar scan barcode atau scan label gizi dibuka (K-25), supaya
+     * server sudah siap saat foto dikirim. Tidak ditunggu dan hasilnya diabaikan. Paling sering
+     * sekali per [JEDA_PING_MS], supaya pindah dari layar barcode ke layar OCR tidak ping dua kali.
+     */
+    fun bangunkanServer() {
+        if (alamatServer.isBlank()) return
+        val sekarang = jam()
+        val terakhir = pingTerakhirMs
+        if (terakhir != null && sekarang - terakhir < JEDA_PING_MS) return
+        pingTerakhirMs = sekarang
+        cakupan.launch {
+            try {
+                ping(alamatServer.trimEnd('/') + "/health")
+            } catch (e: Exception) {
+                // Diabaikan: server tetap dihubungi lagi saat foto dikirim.
+            }
+        }
+    }
 
     suspend fun bacaLabelGizi(jpeg: ByteArray): HasilOcr = withContext(Dispatchers.IO) {
         if (alamatServer.isBlank()) return@withContext HasilOcr.GagalServer("Alamat server belum diatur")
@@ -100,6 +128,22 @@ class LayananProduk(
     }
 
     companion object {
+        /** Jeda paling pendek antara dua ping /health. */
+        const val JEDA_PING_MS = 60_000L
+
+        /** GET /health dengan batas waktu pendek. Isi balasan tidak dibaca. */
+        private fun getHealth(url: String) {
+            val s = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 30_000
+            }
+            try {
+                s.responseCode
+            } finally {
+                s.disconnect()
+            }
+        }
+
         /** Mengubah balasan OFF menjadi [HasilBarcode]. Utamakan nilai per sajian, lalu per 100 g. */
         fun bacaBalasanOff(json: String): HasilBarcode {
             val o = JSONObject(json)

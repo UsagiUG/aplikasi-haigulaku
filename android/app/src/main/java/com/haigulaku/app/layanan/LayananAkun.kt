@@ -1,7 +1,6 @@
 package com.haigulaku.app.layanan
 
 import android.app.Activity
-import android.content.Context
 import android.util.Base64
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
@@ -11,18 +10,20 @@ import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthException
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.GoogleAuthProvider
 import com.haigulaku.app.data.Akun
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.tasks.await
 import org.json.JSONObject
-import java.io.IOException
 import java.lang.ref.WeakReference
-import java.net.HttpURLConnection
-import java.net.URL
 
 sealed interface HasilLogin {
     data class Berhasil(val akun: Akun) : HasilLogin
@@ -32,21 +33,27 @@ sealed interface HasilLogin {
 }
 
 /**
- * Login dengan Google dan menjaga sesi (K-05, K-10 perbaruiSesi).
+ * Login dengan Google lewat Firebase Authentication, dan menjaga sesi (K-25).
  *
- * Token login (ID token Google) diverifikasi server. Token hanya disimpan di memori;
- * yang disimpan di HP hanya identitas akun, supaya pengguna tidak diminta login ulang.
- * Token baru diambil diam-diam dari akun Google yang sama saat dibutuhkan.
+ * Token Google (ID token) diambil lewat Credential Manager, lalu dipakai untuk login ke Firebase.
+ * Firebase menyimpan sesinya sendiri di HP, sehingga pengguna tidak diminta login ulang.
+ * Setelah login, data akun di Firestore terbaca otomatis (Pulihkan Data).
+ *
+ * Token Google yang sama juga dipakai untuk POST /ocr di server OCR. Token itu hanya disimpan
+ * di memori, dan token baru diambil diam-diam dari akun Google yang sama saat dibutuhkan.
  */
 class LayananAkun(
-    context: Context,
-    private val alamatServer: String,
+    private val auth: FirebaseAuth,
     private val clientIdWeb: String,
 ) {
-    private val prefs = context.getSharedPreferences("akun", Context.MODE_PRIVATE)
-    private val _akun = MutableStateFlow(bacaAkun())
+    private val _akun = MutableStateFlow(auth.currentUser?.let(::keAkun))
     /** Akun yang sedang login, atau null bila belum login. */
     val akun: StateFlow<Akun?> = _akun
+
+    init {
+        // Ikuti perubahan sesi Firebase (login, atau sesi dihapus).
+        auth.addAuthStateListener { _akun.value = it.currentUser?.let(::keAkun) }
+    }
 
     @Volatile private var token: String? = null
     @Volatile private var kedaluwarsaMs: Long = 0
@@ -68,19 +75,24 @@ class LayananAkun(
         } catch (e: GetCredentialException) {
             return HasilLogin.Gagal("Login Google gagal: ${e.type}")
         }
-        return when (val v = verifikasiDiServer(idToken)) {
-            is HasilLogin.Berhasil -> {
-                simpanAkun(v.akun)
-                simpanToken(idToken)
-                _akun.value = v.akun
-                v
-            }
-            else -> v
+        return try {
+            val hasil = auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await()
+            val user = hasil.user ?: return HasilLogin.Gagal("Login gagal, coba lagi")
+            simpanToken(idToken)
+            HasilLogin.Berhasil(keAkun(user).also { _akun.value = it })
+        } catch (e: FirebaseNetworkException) {
+            HasilLogin.GagalJaringan
+        } catch (e: FirebaseAuthException) {
+            HasilLogin.Gagal("Login ditolak (${e.errorCode})")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            HasilLogin.Gagal("Login gagal: ${e.javaClass.simpleName}")
         }
     }
 
     /**
-     * Token yang masih berlaku untuk memanggil server, atau null bila tidak bisa didapat
+     * Token Google yang masih berlaku untuk memanggil server OCR, atau null bila tidak bisa didapat
      * (mis. tidak ada internet). Bila akun Google sudah tidak ada di HP, sesi dihapus
      * sehingga layar login muncul lagi.
      */
@@ -117,56 +129,24 @@ class LayananAkun(
         throw NoCredentialException("Bukan kredensial Google")
     }
 
-    private suspend fun verifikasiDiServer(idToken: String): HasilLogin = withContext(Dispatchers.IO) {
-        if (alamatServer.isBlank()) return@withContext HasilLogin.Gagal("Alamat server belum diatur")
-        try {
-            val s = (URL(alamatServer.trimEnd('/') + "/auth/google").openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                doOutput = true
-                connectTimeout = 15_000
-                readTimeout = 20_000
-                setRequestProperty("Content-Type", "application/json")
-            }
-            try {
-                s.outputStream.use { it.write(JSONObject().put("id_token", idToken).toString().toByteArray()) }
-                when (s.responseCode) {
-                    200 -> {
-                        val o = JSONObject(s.inputStream.bufferedReader().use { it.readText() })
-                        HasilLogin.Berhasil(Akun(o.getString("sub"), o.optString("email").ifBlank { null }, o.optString("name").ifBlank { null }))
-                    }
-                    401 -> HasilLogin.Gagal("Akun ditolak server")
-                    else -> HasilLogin.Gagal("Server sedang bermasalah (kode ${s.responseCode})")
-                }
-            } finally {
-                s.disconnect()
-            }
-        } catch (e: IOException) {
-            HasilLogin.GagalJaringan
-        }
-    }
-
     private fun simpanToken(t: String) {
         token = t
         kedaluwarsaMs = waktuKedaluwarsa(t) ?: (System.currentTimeMillis() + 30 * 60_000)
     }
 
+    /**
+     * Akun Google sudah tidak ada di HP. Sesi Firebase dihapus supaya layar login muncul lagi.
+     * Data yang belum terkirim tetap di antrean Firestore dan dikirim setelah login ulang dengan akun yang sama.
+     */
     private fun keluarKarenaSesiHilang() {
-        prefs.edit().clear().apply()
         token = null
-        _akun.value = null
+        auth.signOut()
     }
 
-    private fun simpanAkun(a: Akun) {
-        prefs.edit().putString("sub", a.sub).putString("email", a.email).putString("nama", a.nama).apply()
-    }
-
-    private fun bacaAkun(): Akun? {
-        val sub = prefs.getString("sub", null) ?: return null
-        return Akun(sub, prefs.getString("email", null), prefs.getString("nama", null))
-    }
+    private fun keAkun(u: FirebaseUser) = Akun(u.uid, u.email, u.displayName)
 
     companion object {
-        /** Membaca klaim "exp" dari ID token (JWT) tanpa memverifikasi; verifikasi dilakukan server. */
+        /** Membaca klaim "exp" dari ID token (JWT) tanpa memverifikasi; verifikasi dilakukan Firebase dan server OCR. */
         fun waktuKedaluwarsa(jwt: String): Long? = try {
             val bagian = jwt.split('.')[1]
             val json = String(Base64.decode(bagian, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING))

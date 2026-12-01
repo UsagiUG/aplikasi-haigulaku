@@ -5,9 +5,6 @@ import java.lang.ref.WeakReference
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -38,15 +35,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             TemaHaiGulaKu {
                 val akun by akunLayanan.akun.collectAsStateWithLifecycle()
-                // Lewati login hanya di versi debug selama Client ID belum diatur.
-                var dilewati by rememberSaveable { mutableStateOf(false) }
-                if (akun == null && !dilewati) {
-                    LayarLogin(
-                        akunLayanan,
-                        // Pulihkan data setelah login (K-20: periksa perubahan dari awal).
-                        berhasil = { app.layananSinkronisasi.periksaPerubahan(dariAwal = true) },
-                        lewatiUji = if (BuildConfig.DEBUG && !akunLayanan.siap) ({ dilewati = true }) else null,
-                    )
+                // Login wajib (bagian 4 spec). Tidak ada lagi jalan pintas versi debug, karena aturan
+                // keamanan Firestore menolak data tanpa login (K-25). Setelah login, data akun di
+                // Firestore terbaca otomatis oleh layar (Pulihkan Data).
+                if (akun == null) {
+                    LayarLogin(akunLayanan)
                     return@TemaHaiGulaKu
                 }
                 val nav = rememberNavController()
@@ -107,7 +100,5 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         val app = application as HaiGulaKuApp
         app.layananAkun.aktivitas = WeakReference(this)
-        // K-21: periksa perubahan setiap aplikasi dibuka atau kembali ke depan (hanya bila sudah login).
-        if (app.layananAkun.akun.value != null) app.layananSinkronisasi.periksaPerubahan()
     }
 }

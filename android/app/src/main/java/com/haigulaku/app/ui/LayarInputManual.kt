@@ -58,9 +58,10 @@ fun LayarInputManual(layanan: LayananAsupan, selesai: () -> Unit) {
             )
             Text("Lihat \"Karbohidrat total\" pada label gizi, dikali jumlah sajian yang dimakan.", style = MaterialTheme.typography.bodyMedium)
             TombolUtama("Simpan", enabled = !menyimpan, onClick = {
-                val nilai = AturanBatas.bacaGram(gram)
+                // K-27: 0 sampai 1000 g. Entri 0 g boleh dicatat, tidak mengubah total harian.
+                val nilai = AturanBatas.bacaGramEntri(gram)
                 if (nilai == null) {
-                    salah = "Isi angka lebih dari 0, paling banyak 1000"
+                    salah = "Isi angka 0 sampai 1000"
                 } else {
                     menyimpan = true
                     scope.launch {

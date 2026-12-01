@@ -1,17 +1,18 @@
 package com.haigulaku.app.data
 
-import androidx.room.Entity
-import androidx.room.PrimaryKey
+/** Jenis batas asupan harian. [kode] = nilai field jenis_batas di Firestore. */
+enum class JenisBatas(val kode: String) {
+    STANDAR("standar"),
+    KUSTOM("kustom");
 
-enum class JenisBatas { STANDAR, KUSTOM }
+    companion object {
+        fun dariKode(kode: String?): JenisBatas? = entries.firstOrNull { it.kode == kode }
+    }
+}
 
-/** Pengaturan batas harian. Hanya ada satu baris (id = 1). */
-@Entity(tableName = "pengaturan")
+/** Pengaturan batas harian. Satu dokumen per akun: pengguna/{uid}/pengaturan/batas (K-25). */
 data class Pengaturan(
-    @PrimaryKey val id: Int = 1,
     val jenisBatas: JenisBatas = JenisBatas.STANDAR,
-    /** Nilai batas kustom. Dipakai hanya bila [jenisBatas] = KUSTOM. */
+    /** Nilai batas kustom. Dipakai hanya bila [jenisBatas] = KUSTOM, selain itu null. */
     val nilaiKustomG: Double? = null,
-    val diubahPada: Long = 0,
-    val tersinkron: Boolean = true,
 )

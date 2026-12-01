@@ -23,12 +23,9 @@ import com.haigulaku.app.layanan.HasilLogin
 import com.haigulaku.app.layanan.LayananAkun
 import kotlinx.coroutines.launch
 
-/**
- * Login wajib satu kali (bagian 4 spec). [lewatiUji] hanya ada di versi debug selama
- * Client ID Google belum diatur, supaya fitur lain tetap bisa dicoba.
- */
+/** Login wajib satu kali (bagian 4 spec). Setelah berhasil, MainActivity menampilkan dashboard. */
 @Composable
-fun LayarLogin(akun: LayananAkun, berhasil: () -> Unit, lewatiUji: (() -> Unit)?) {
+fun LayarLogin(akun: LayananAkun) {
     val activity = LocalContext.current as Activity
     var pesan by remember { mutableStateOf<String?>(null) }
     var memproses by remember { mutableStateOf(false) }
@@ -49,7 +46,7 @@ fun LayarLogin(akun: LayananAkun, berhasil: () -> Unit, lewatiUji: (() -> Unit)?
                 pesan = null
                 scope.launch {
                     when (val h = akun.loginDenganGoogle(activity)) {
-                        is HasilLogin.Berhasil -> berhasil()
+                        is HasilLogin.Berhasil -> {}
                         HasilLogin.Dibatalkan -> {}
                         HasilLogin.GagalJaringan -> pesan = "Tidak bisa terhubung. Periksa internet, lalu coba lagi."
                         is HasilLogin.Gagal -> pesan = h.pesan
@@ -58,11 +55,6 @@ fun LayarLogin(akun: LayananAkun, berhasil: () -> Unit, lewatiUji: (() -> Unit)?
                 }
             })
             pesan?.let { Text(it, color = Merah, style = MaterialTheme.typography.bodyLarge) }
-            if (lewatiUji != null) {
-                Spacer(Modifier.height(24.dp))
-                Text("Versi uji: Client ID Google belum diatur.", style = MaterialTheme.typography.bodyMedium)
-                TombolKedua("Lewati login (hanya untuk uji)", lewatiUji)
-            }
         }
     }
 }

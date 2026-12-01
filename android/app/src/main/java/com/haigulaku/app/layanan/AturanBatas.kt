@@ -20,18 +20,35 @@ object AturanBatas {
 
     fun melebihi(total: Double, batas: Double): Boolean = total > batas
 
-    /** Angka gram paling besar untuk entri dan batas asupan. Sama dengan batas server sinkronisasi (le=1000). */
+    /**
+     * Angka gram paling besar untuk entri (K-27) dan batas asupan kustom (K-26).
+     * Harus sama dengan aturan keamanan di android/firestore.rules: tulisan yang ditolak
+     * Firestore dibatalkan di HP tanpa pesan (K-25).
+     */
     const val MAKS_GRAM = 1000.0
 
+    /** Panjang nama makanan paling banyak (K-26), sama dengan aturan keamanan Firestore. */
+    const val MAKS_NAMA = 100
+
+    /** Karbohidrat satu entri: 0 sampai [MAKS_GRAM] (K-27). Produk 0 g boleh dicatat. */
+    fun gramEntriSah(g: Double): Boolean = !g.isNaN() && g >= 0.0 && g <= MAKS_GRAM
+
+    /** Batas asupan kustom: lebih dari 0 sampai [MAKS_GRAM] (bagian 4 spec, K-26). */
+    fun gramBatasSah(g: Double): Boolean = !g.isNaN() && g > 0.0 && g <= MAKS_GRAM
+
     /**
-     * Membaca angka gram dari teks yang diketik pengguna. Menerima koma atau titik desimal.
-     * Mengembalikan null bila bukan angka, tidak lebih dari 0, atau lebih dari [MAKS_GRAM].
+     * Membaca karbohidrat entri dari teks yang diketik pengguna. Menerima koma atau titik desimal.
+     * Null bila bukan angka atau di luar 0 sampai [MAKS_GRAM] (K-27).
      */
-    fun bacaGram(teks: String): Double? {
-        val angka = teks.trim().replace(',', '.').toDoubleOrNull() ?: return null
-        if (angka.isNaN() || angka <= 0.0 || angka > MAKS_GRAM) return null
-        return angka
-    }
+    fun bacaGramEntri(teks: String): Double? = bacaAngka(teks)?.takeIf { gramEntriSah(it) }
+
+    /** Membaca batas asupan kustom. Null bila bukan angka atau di luar lebih dari 0 sampai [MAKS_GRAM]. */
+    fun bacaGramBatas(teks: String): Double? = bacaAngka(teks)?.takeIf { gramBatasSah(it) }
+
+    private fun bacaAngka(teks: String): Double? = teks.trim().replace(',', '.').toDoubleOrNull()
+
+    /** Nama makanan yang disimpan: tanpa spasi di tepi, null bila kosong, paling banyak [MAKS_NAMA] huruf. */
+    fun rapikanNama(nama: String?): String? = nama?.trim()?.takeIf { it.isNotEmpty() }?.take(MAKS_NAMA)?.trimEnd()
 
     /** Format angka gram untuk ditampilkan: tanpa desimal bila bulat, selain itu satu desimal. */
     fun formatGram(g: Double): String {

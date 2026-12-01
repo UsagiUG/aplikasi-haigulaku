@@ -37,6 +37,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +65,7 @@ import com.haigulaku.app.data.SumberInput
 import com.haigulaku.app.layanan.AturanBatas.formatGram
 import com.haigulaku.app.layanan.HasilOcr
 import com.haigulaku.app.layanan.LayananAsupan
+import com.haigulaku.app.layanan.AturanBatas
 import com.haigulaku.app.layanan.LayananProduk
 import kotlinx.coroutines.launch
 import java.io.ByteArrayOutputStream
@@ -86,6 +88,8 @@ fun LayarOcr(
     var tahap by remember { mutableStateOf<TahapOcr>(TahapOcr.Kamera) }
     var fotoTerakhir by remember { mutableStateOf<ByteArray?>(null) }
     val scope = rememberCoroutineScope()
+    // Bangunkan server OCR tanpa menunggu, supaya sudah siap saat foto dikirim (K-25).
+    LaunchedEffect(Unit) { produk.bangunkanServer() }
 
     fun kirim(jpeg: ByteArray) {
         fotoTerakhir = jpeg
@@ -113,7 +117,6 @@ fun LayarOcr(
                             scope.launch { asupan.catatAsupan(nama, total, SumberInput.OCR); tersimpan() }
                         },
                         fotoUlang = { tahap = TahapOcr.Kamera },
-                        kembaliKeBeranda = tersimpan,
                     )
                     is HasilOcr.TidakTerbaca -> PesanGagal(
                         "Karbohidrat tidak terbaca.",
@@ -273,14 +276,14 @@ fun KonfirmasiGizi(
     teksUlang: String = "Salah, foto ulang",
     /** Keterangan tambahan di kartu, mis. nomor barcode supaya pengguna bisa mencocokkan. */
     catatan: String? = null,
-    /** Dipanggil saat produk 0 g karbohidrat dan pengguna memilih kembali. */
-    kembaliKeBeranda: () -> Unit = {},
 ) {
     var nama by remember { mutableStateOf(gizi.namaProduk ?: "") }
     var setengah by remember { mutableStateOf(2) }
     var menyimpan by remember { mutableStateOf(false) }
     val sajian = setengah / 2.0
     val total = gizi.karbohidratG * sajian
+    // K-27: satu entri paling banyak 1000 g. Produk 0 g (mis. air mineral) tetap boleh dicatat.
+    val totalSah = AturanBatas.gramEntriSah(total)
 
     Column(
         Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
@@ -301,17 +304,6 @@ fun KonfirmasiGizi(
                 catatan?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             }
         }
-        if (gizi.karbohidratG <= 0.0) {
-            // Mis. air mineral: tidak ada yang perlu dicatat. Total harian tidak berubah.
-            Text(
-                "Produk ini tidak mengandung karbohidrat, jadi tidak perlu dicatat.",
-                style = MaterialTheme.typography.titleMedium,
-                color = Hijau,
-            )
-            TombolUtama("Kembali ke beranda", kembaliKeBeranda)
-            TombolKedua(teksUlang, fotoUlang)
-            return@Column
-        }
         OutlinedTextField(
             value = nama,
             onValueChange = { nama = it.take(60) },
@@ -330,7 +322,14 @@ fun KonfirmasiGizi(
             }
         }
         Text("Total: ${formatGram(total)} g karbohidrat", style = MaterialTheme.typography.titleLarge)
-        TombolUtama("Benar, simpan", enabled = !menyimpan, onClick = {
+        if (!totalSah) {
+            Text(
+                "Total lebih dari ${formatGram(AturanBatas.MAKS_GRAM)} g. Kurangi jumlah $satuan.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = Merah,
+            )
+        }
+        TombolUtama("Benar, simpan", enabled = !menyimpan && totalSah, onClick = {
             menyimpan = true
             simpan(nama, total)
         })

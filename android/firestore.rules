@@ -1,0 +1,55 @@
+rules_version = '2';
+
+// Aturan keamanan Firestore HaiGulaKu (K-25, K-26, K-27).
+// Pasang lewat Firebase Console > Firestore Database > Rules: salin seluruh isi berkas ini, lalu Publish.
+//
+// Nama field dan angka batas harus sama dengan kode aplikasi:
+// - data/DokumenFirestore.kt (nama field)
+// - layanan/AturanBatas.kt (MAKS_GRAM = 1000, MAKS_NAMA = 100)
+// Tulisan yang ditolak aturan ini dibatalkan di HP tanpa pesan (K-25), jadi aplikasi memeriksa batas yang sama lebih dulu.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Setiap akun hanya bisa membaca dan menulis datanya sendiri (K-25).
+    function pemilik(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Isi satu entri (K-26): field yang boleh ada, karbohidrat 0 sampai 1000 g (K-27),
+    // nama makanan kosong (null) atau paling banyak 100 huruf.
+    function entriSah(d) {
+      return d.keys().hasOnly(['tanggal', 'nama_makanan', 'karbohidrat_g', 'sumber', 'dibuat_pada'])
+        && d.keys().hasAll(['tanggal', 'nama_makanan', 'karbohidrat_g', 'sumber', 'dibuat_pada'])
+        && d.tanggal is string && d.tanggal.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && (d.nama_makanan == null || (d.nama_makanan is string && d.nama_makanan.size() <= 100))
+        && d.karbohidrat_g is number && d.karbohidrat_g >= 0 && d.karbohidrat_g <= 1000
+        && d.sumber in ['barcode', 'ocr', 'menu', 'manual']
+        && d.dibuat_pada is timestamp;
+    }
+
+    // Batas asupan harian (K-26): standar tanpa nilai, atau kustom lebih dari 0 sampai 1000 g.
+    function batasSah(d) {
+      return d.keys().hasOnly(['jenis_batas', 'nilai_kustom_g'])
+        && d.keys().hasAll(['jenis_batas', 'nilai_kustom_g'])
+        && ((d.jenis_batas == 'standar' && d.nilai_kustom_g == null)
+          || (d.jenis_batas == 'kustom' && d.nilai_kustom_g is number
+              && d.nilai_kustom_g > 0 && d.nilai_kustom_g <= 1000));
+    }
+
+    // Entri hanya bisa dibuat dan dihapus, tidak bisa diubah (K-25).
+    match /pengguna/{uid}/entri/{id} {
+      allow read, delete: if pemilik(uid);
+      allow create: if pemilik(uid) && entriSah(request.resource.data);
+      allow update: if false;
+    }
+
+    // Satu dokumen batas asupan per akun. Perubahan terakhir yang sampai di cloud dipakai (K-25).
+    match /pengguna/{uid}/pengaturan/batas {
+      allow read: if pemilik(uid);
+      allow create, update: if pemilik(uid) && batasSah(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Selain itu semua ditolak (bawaan Firestore bila tidak ada aturan yang cocok).
+  }
+}

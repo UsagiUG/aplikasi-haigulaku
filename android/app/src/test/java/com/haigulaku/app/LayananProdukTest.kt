@@ -91,3 +91,39 @@ class PenyaringBarcodeTest {
         assertEquals("8991234567890", p.terima("8991234567890"))
     }
 }
+
+/** Ping /health saat layar scan dibuka (K-25): tidak ditunggu dan tidak berulang dalam 1 menit. */
+class BangunkanServerTest {
+    @Test fun pingSekaliPerMenit() {
+        var jam = 0L
+        val dipanggil = mutableListOf<String>()
+        val produk = LayananProduk(
+            "https://contoh.test/",
+            cakupan = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
+            jam = { jam },
+            ping = { dipanggil += it },
+        )
+        produk.bangunkanServer()
+        jam = 30_000
+        produk.bangunkanServer()
+        assertEquals(listOf("https://contoh.test/health"), dipanggil)
+        jam = 61_000
+        produk.bangunkanServer()
+        assertEquals(2, dipanggil.size)
+    }
+
+    @Test fun galatPingDiabaikan() {
+        val produk = LayananProduk(
+            "https://contoh.test",
+            cakupan = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
+            ping = { throw java.io.IOException("tidak ada internet") },
+        )
+        produk.bangunkanServer()
+    }
+
+    @Test fun tanpaAlamatTidakPing() {
+        var dipanggil = false
+        LayananProduk("", ping = { dipanggil = true }).bangunkanServer()
+        assertEquals(false, dipanggil)
+    }
+}

@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.haigulaku.app.data.Menu
 import com.haigulaku.app.data.SumberInput
+import com.haigulaku.app.layanan.AturanBatas
 import com.haigulaku.app.layanan.AturanBatas.formatGram
 import com.haigulaku.app.layanan.LayananAsupan
 import kotlinx.coroutines.launch
@@ -68,7 +69,12 @@ fun LayarDetailMenu(menu: Menu, asupan: LayananAsupan, tersimpan: () -> Unit, ke
                 }
             }
             Text("Total: ${formatGram(total)} g karbohidrat", style = MaterialTheme.typography.titleLarge)
-            TombolUtama("Simpan", enabled = !menyimpan, onClick = {
+            // K-27: satu entri paling banyak 1000 g.
+            val totalSah = AturanBatas.gramEntriSah(total)
+            if (!totalSah) {
+                Text("Total lebih dari ${formatGram(AturanBatas.MAKS_GRAM)} g. Kurangi jumlah porsi.", color = Merah)
+            }
+            TombolUtama("Simpan", enabled = !menyimpan && totalSah, onClick = {
                 menyimpan = true
                 scope.launch {
                     asupan.catatAsupan(menu.nama, total, SumberInput.MENU)
