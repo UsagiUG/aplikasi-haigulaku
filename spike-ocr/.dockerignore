@@ -1,0 +1,7 @@
+__pycache__
+*.md
+.venv
+test_*.py
+sampel/
+.git
+.gitignore
