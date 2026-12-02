@@ -145,15 +145,3 @@ Langkah-langkah:
 6. Buat Pull Request.
 
 ---
-
-# 📄 Lisensi
-
-Proyek ini menggunakan lisensi **MIT License**.
-
----
-
-# 👨‍💻 Pengembang
-
-**Muhammad Manarul Hidayat**
-
-Terima kasih telah mengunjungi repository ini. Semoga proyek ini bermanfaat dan dapat menjadi referensi maupun dasar pengembangan aplikasi selanjutnya.
