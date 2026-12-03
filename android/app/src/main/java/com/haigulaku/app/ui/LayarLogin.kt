@@ -40,6 +40,11 @@ fun LayarLogin(akun: LayananAkun) {
             Text("HaiGulaKu", style = MaterialTheme.typography.displayMedium)
             Text("Catat karbohidrat harian dan dapatkan peringatan bila melebihi batas.", style = MaterialTheme.typography.bodyLarge)
             Text("Masuk satu kali dengan akun Google. Data kamu tercadangkan dan bisa dipulihkan di HP lain.", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "Dengan masuk, kamu setuju catatan asupanmu disimpan di akun Google-mu (Firebase). " +
+                    "Foto label gizi dikirim ke server OCR untuk dibaca lalu dibuang, tidak disimpan.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
             Spacer(Modifier.height(16.dp))
             TombolUtama(if (memproses) "Memproses…" else "Masuk dengan Google", enabled = !memproses, onClick = {
                 memproses = true

@@ -7,8 +7,6 @@ root
 │   
 ├───diagrams/
 │       
-├───prototype/
-│       
 └───reports/
         Kelompok [3]_Presentasi.pdf
         Kelompok [3]_Requirements.pdf
@@ -23,9 +21,6 @@ root
 - Pencatatan asupan gula harian
   
 Deskripsi lengkap ada di `reports/Kelompok [3]_Requirements.pdf` atau `reports/Kelompok [3]_Presentasi.pdf`. Diagram juga ada di `diagrams/`
-
-## Prototype Software (termasuk link repository)
-Prototype software ada di `prototype/`
 
 ## Nama kelompok dan peran masing-masing individu
 Nama kelompok dan aplikasi: `HaiGulaku`
